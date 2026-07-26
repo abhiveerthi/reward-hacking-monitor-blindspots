@@ -1,0 +1,44 @@
+# data & model artifacts (never commit)
+data/**/*.zip
+data/**/*.jsonl
+data/**/*.json
+data/**/*.csv
+data/**/*.parquet
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+models/
+checkpoints/
+hf_cache/
+.cache/
+
+# pilot outputs (keep the folder, not bulky artifacts)
+experiments/pilot/results/*.png
+experiments/pilot/results/*.npy
+experiments/pilot/results/*.csv
+!experiments/pilot/results/.gitkeep
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+*.egg-info/
+
+# latex build junk
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+
+# os / editor
+.DS_Store
+.vscode/
+.idea/
