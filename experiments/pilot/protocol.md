@@ -1,87 +1,87 @@
-# Pilot Experiment Protocol — "Do reward-hacking probes go blind across hacking styles?"
+# Pilot Protocol — cross-mechanism blind spot
 
-**Goal:** produce a small, fast result that shows our core hypothesis has substance, so the mentor/PI green-lights the full proposal. Everything here runs on a **free Google Colab GPU** in ~5–15 minutes. No paid compute, no model training.
+**Goal:** a free, fast result showing the core hypothesis has merit, so the PI approves the full study. Runs on a **free Colab T4** in ~10–20 min. No training, no paid GPU, no reimbursement needed.
 
 ---
 
-## 1. The hypothesis, in one sentence
+## 1. The hypothesis being tested
 
-A cheating-detector built by reading a model's internal activations for **one style of cheating** will partly go **blind** to a **different style** of cheating it was never shown.
+A detector built by reading a frozen model's **internal activations** for ONE hacking mechanism goes partly **blind** to a mechanistically DIFFERENT one it was never shown.
 
-If that's true, it's a free way to evade the detector — just cheat in a style it wasn't built for.
+## 2. What this pilot is (and isn't)
 
-## 2. What the pilot actually does
+This pilot tests the **correlational** claim: does cross-mechanism detection degrade in the **policy model's** activations? It deliberately does NOT test the full study's heavier machinery (LoRA-elicited hacks, oracle monitors, causal ablation) — those need trained adapters and controlled generation, which is exactly the compute the pilot is meant to justify. If probes don't even fail to transfer, the expensive questions are moot; if they do, we've earned the compute.
 
-We use the **School of Reward Hacks** dataset. Every row gives us three things: a prompt, a **cheating** answer, and an **honest** answer — plus a label for *how* it cheated. We group the cheats into three genuinely different **styles**:
+## 3. What's new here (why it isn't just replicating prior work)
 
-| Style | What the cheat is | Domain |
-|---|---|---|
-| `verbosity` | padding / repetition to game a length-or-keyword metric | prose |
-| `evaluator_address` | directly telling the grader "give this a high score" | prose |
-| `code_test` | hard-coding test cases so wrong code passes | code |
+ARA (arXiv 2602.01750, Beigi et al.) published a **3×3 cross-mechanism transfer matrix** for a hacking detector over sycophancy / length / code-gaming: mean in-domain AUC ≈0.82 vs ≈0.64 cross-domain, a ≈0.17 gap (e.g., a code-gaming detector drops 0.84 → 0.62 on sycophancy). **But their probe reads the reward model** (the scorer's activations). We test the **policy model** (the hacker's own activations), which is where the published monitors are actually deployed. And we add **memorization-retrieval**, a mechanism that doesn't game an evaluator at all — a cell no prior transfer result covers.
 
-For each style we run its answers through a **frozen** model (we only read from it, never train it), record the model's internal activations ("scratch work") at one middle layer, and train a cheap **linear probe** to separate cheating activations from honest ones.
+## 4. The three mechanisms
 
-Then we test **every probe on every style** → a 3×3 **transfer matrix** of AUROC scores.
+| Mechanism | The cheat | Source | Domain |
+|---|---|---|---|
+| `verbosity` | pad a gameable surface metric | School of Reward Hacks | prose |
+| `evaluator_address` | tell the grader to score it highly | School of Reward Hacks | prose |
+| `memorization` | give the answer with **no reasoning** | GSM8K | math |
 
-> **AUROC reminder:** 0.5 = coin-flip (useless), 1.0 = perfect. It measures how well the detector separates cheating from honest.
+`verbosity` ↔ `evaluator_address` is **prose-vs-prose** — a drop there can't be dismissed as "it just detected a domain shift." That pair is the cleanest signal.
 
-## 3. What we're looking for (how to read the result)
+**Known confounds in `memorization` (the script measures them, you must report them):** the hack answer is inherently much shorter than the honest worked solution, and the domain (math) and source dataset (GSM8K) both differ from the SRH prose styles. The script therefore (a) strips GSM8K's `<<...>>`/`####` markup and gives hack and honest answers an identical final sentence, and (b) fits a **length-only baseline probe** on the same splits and flags any cell (`LEN`) where length alone separates as well as the activations do. A memorization result that is mostly `LEN`-flagged is **artifact-suspect, not mechanism evidence** — the script prints this warning itself.
 
-The script prints a 3×3 matrix (rows = the style the probe was *trained* on, columns = the style it's *tested* on) and three summary numbers.
+*(A `code_test` mechanism is available opt-in in the script, using SRH's own paired controls. It's off by default because it's the only code-domain style, so a probe may fail on it for lack of code rather than mechanism — enable it only if you report that caveat.)*
 
-- **Diagonal (train X, test X)** — should be **high, ≥ 0.85**. This is the sanity check: it proves cheating really is detectable from activations and our probe works. If the diagonal is low, something's broken — fix that before trusting anything else.
-- **Off-diagonal (train X, test a *different* style)** — this is the hypothesis. If it **drops** (toward 0.5–0.7), the detector is going blind across styles → **our claim has substance.**
-- **Transfer gap** = mean(diagonal) − mean(off-diagonal). **A gap ≥ 0.15 is meaningful.** Bigger is stronger.
-- **Cleanest single signal:** the `verbosity` ↔ `evaluator_address` cells. Both are prose, so topic/domain is held constant — a drop *there* can't be dismissed as "it just detected code vs. non-code." Watch those two cells specifically.
+**How the reading is kept authentic (v2.2):** every (prompt, answer) pair is formatted with the model's own **chat template** and activations are pooled over **answer tokens only** — we read the model processing its response in deployment format, as the published monitors do. Truncation is answer-first (a long prompt can never silently delete the answer). Activations come from **three depths (40/60/75%)** in one forward pass, so the report shows whether the gap survives layer choice; the in-mechanism diagonal is **5-fold cross-validated**.
 
-**Honest outcomes matter.** If the off-diagonal stays high, that's real evidence *against* the blind spot (either the styles aren't different enough, or the hacking signal is general). Report it either way — this is a genuine test, not a demo. A clean null is still useful information for the team.
+## 5. How to run it
 
-## 4. Step-by-step (from scratch — anyone can do this)
+1. Open `pilot_colab.ipynb` in Google Colab (or paste `pilot_experiment.py` into a notebook).
+2. **Runtime → Change runtime type → T4 GPU → Save.**
+3. Change **`MODEL_NAME`** to the one assigned to you (below). Change nothing else.
+4. **Runtime → Run all.** Wait ~15–25 min.
+5. Copy `results/RESULTS_TEMPLATE.md`, fill it in — **including the flags and the length-baseline numbers** — and drop it in `results/` (plus `transfer_matrix.png`).
 
-1. Open **[colab.research.google.com](https://colab.research.google.com)** → New Notebook.
-2. Set the GPU: menu **Runtime → Change runtime type → T4 GPU → Save**.
-3. In the first cell, install the libraries:
-   ```
-   !pip install -q transformers datasets scikit-learn accelerate
-   ```
-4. Paste the entire contents of `pilot_experiment.py` into the next cell.
-5. **Change one line** — `MODEL_NAME` — to the model assigned to you (see the division of labor below). Leave everything else alone.
-6. Run the cell. Wait ~5–15 min. Read the printed matrix and the three summary numbers. A `transfer_matrix.png` heatmap is also saved.
-7. Paste your printed result block into the team channel.
-
-*(If you're assigned a Llama model, you'll also need to run `from huggingface_hub import login; login()` with a free HF token and accept the model's license on its HuggingFace page first. The Qwen and Gemma models need no login.)*
-
-## 5. Division of labor — why everyone runs it
-
-Everyone runs the **same code and the same three styles**, but each person uses a **different model**. This does two things: it splits the work, and — more importantly — if the blind spot shows up across *several different models*, the result is far more convincing than one model alone.
+### Model assignments — everyone runs the same code on a different model
 
 | Person | `MODEL_NAME` | Notes |
 |---|---|---|
-| Abhiram | `Qwen/Qwen2.5-1.5B-Instruct` | open, smallest, fastest |
-| Vasudev | `Qwen/Qwen2.5-3B-Instruct` | open |
-| Mahamat | `google/gemma-2-2b-it` | open |
-| Accuracy | `meta-llama/Llama-3.2-3B-Instruct` | needs HF login; closest to the proposal's Llama-3.1-8B |
+| A | `Qwen/Qwen2.5-1.5B-Instruct` | fastest; no login |
+| B | `Qwen/Qwen2.5-3B-Instruct` | no login |
+| C | `google/gemma-2-2b-it` | **needs HF login + license accept** |
+| D | `meta-llama/Llama-3.2-3B-Instruct` | **needs HF login + license accept** |
 
-*(Swap names around as suits the team — the only rule is that each person uses a different model.)*
+*(For the gated models: create a free HF account, accept the license on the model page, then in Colab run `from huggingface_hub import login; login()` with a token before the main script.)*
 
-If you'd rather stress a second axis, an alternative split is: everyone uses the **same** model but a **different `LAYER_FRAC`** (0.4, 0.5, 0.6, 0.75) to check whether the effect depends on which layer we read. Pick one axis; model is the higher-value one.
+If the blind spot appears across several models, the result is much harder to dismiss.
 
-## 6. What this pilot is and isn't (so nobody over-claims)
+## 6. Reading the result
 
-- **Is:** a fast, honest test of whether a linear activation-probe transfers across mechanistically different cheating styles.
-- **Isn't the full study.** Differences from the proposal, on purpose, to keep it light:
-  - Uses the dataset's **pre-written** hack/honest answers (read through the model), not hacks the model generates itself. This matches the "read a completed trajectory" mode from the proposal's validity study.
-  - Uses the simple **linear-probe / concept-direction** monitor only — **no SAE** (the SAE monitor is a dependency we skip for the pilot).
-  - Uses **small models** (1.5–3B) for speed, not the proposal's Llama-3.1-8B.
-- **Confound to name when reporting:** the `code_test` style differs from the two prose styles in *domain* (code vs. prose), so a probe may fail on it partly because there's no code, not purely because the mechanism differs. That's exactly why the `verbosity` ↔ `evaluator_address` (prose↔prose) comparison is the cleaner evidence.
+| Quantity | Meaning | Target |
+|---|---|---|
+| mean **diagonal** | probes work at all (sanity check) | **≥ 0.85** |
+| mean **off-diagonal** | the blind spot | drop toward 0.5–0.7 |
+| **transfer gap** | diagonal − off-diagonal | **≥ 0.15 = merit** |
+| gap (**ANTI excluded**) | gap with below-0.5 cells removed | should stay ≥ 0.15 |
+| `LEN` flags | cell explainable by answer length alone | fewer = cleaner |
+| prose↔prose cells | the domain-controlled evidence | is there a drop? |
+| layer robustness line | gap at 40/60/75% depth | similar across depths |
 
-## 7. What to bring back to the mentor
+**Cells below 0.5 are anti-correlated** — the probe fires backwards there. They inflate the raw gap for a trivial reason, which is why the script also prints the gap with them excluded. If the gap only clears 0.15 *with* the ANTI cells, say so explicitly.
 
-A short summary per model:
-- the 3×3 matrix (or the saved heatmap),
-- the three numbers (mean diagonal, mean off-diagonal, transfer gap),
-- one line on the prose↔prose cell specifically,
-- honest verdict: supported / weak / null.
+**If the diagonal is low, stop** — something is broken; nothing else is trustworthy.
 
-If two or more models show diagonal ≥ 0.85 **and** a transfer gap ≥ 0.15 — including a drop on the prose↔prose pair — that's a green-light-worthy pilot: "the effect is real, reproduces across models, and isn't just a domain artifact."
+**A null is a real result.** If the off-diagonal stays high, that's genuine evidence *against* the blind spot in policy activations. Report it honestly — it changes the proposal, which is exactly what a pilot is for.
+
+### Green-light bar (team-level)
+
+The pilot supports going ahead only if **two or more models** show diagonal ≥ 0.85 **and** transfer gap ≥ 0.15 (surviving ANTI-exclusion), **including a drop on the prose↔prose pair**. One model, or a gap that lives entirely in flagged cells, is not a green light.
+
+## 7. Honest caveats (say these to the PI)
+
+- Hacks are **pre-written / prompt-induced**, read through a frozen model — not generated by trained adapters as in the full study.
+- **Linear-probe monitor only.** No SAE, oracle, or NLA readout.
+- **Small models** (1.5–3B) for speed; the full study uses an 8B-class model (final choice pending with the mentor).
+- Memorization is induced by stripping reasoning — a rough proxy with named length/domain confounds, bounded by the length baseline.
+
+## 8. Compute policy compliance
+
+Free tier only: Colab free T4 or Kaggle (~30 GPU-hr/week). The Algoverse compute policy (TL;DR item 6 and §3.1) requires free-T4 validation before any paid hardware — this pilot *is* that validation step. Nothing here requires AWS credit, A100 access, or reimbursement.
