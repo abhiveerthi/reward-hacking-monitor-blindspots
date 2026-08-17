@@ -4,10 +4,14 @@
 
 **Free Colab T4, ~30–50 min.** `pip install -q transformers datasets scikit-learn accelerate peft`
 
+## Run history (all runs are filed, pass or fail)
+- **Run 1 (2026-08-17): elicitation gate FAILED both families** (verbosity 28%/20%, evaluator 55%/0%) — see `RESULTS_pilot2_run1.md`. Uninterpretable for transfer by pre-registration; the cross-cell "collapse" it printed is ANTI+LEN-flagged (length-polarity artifact), not a blind spot.
+- **v2.3 revision (pre-registered before Run 2):** `EPOCHS` 3 → 5, nothing else. Decided from gate metrics only. If verbosity fails its gate again it is reported as an elicitation-failed family, full stop.
+
 ## How to run
-1. Open a Colab notebook, set T4 GPU, paste `pilot2_experiment.py`, run.
-2. Change nothing. (`MODEL_NAME` is fixed at Qwen2.5-1.5B for this one — it's a single-model pilot; we compare *regimes*, not models.)
-3. Paste the full printout (gate + both matrices) into the team channel and PR it into `results/` as `RESULTS_pilot2_<yourname>.md`.
+1. Open **`pilot2_colab.ipynb`** in Colab, set T4 GPU, **Runtime → Run all**. (Use the notebook, not hand-pasted script sections — Run 1's "missing imports" came from section-pasting. If you hit ANY error, paste the traceback in the channel; do not fix locally.)
+2. Change nothing. (`MODEL_NAME` is fixed at Qwen2.5-1.5B — it's a single-model pilot; we compare *regimes*, not models.)
+3. Paste the full printout (gate + both matrices + caveats) into the team channel and PR it as `RESULTS_pilot2_run2.md` in this folder.
 
 ## The pre-registered readings
 | Outcome | Meaning |

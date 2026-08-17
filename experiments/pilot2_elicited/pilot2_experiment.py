@@ -71,7 +71,9 @@ N_TRAIN      = 60        # adapter-training rows per style
 N_EVAL       = 40        # held-out prompts per style (generation targets)
                          # (evaluator_address has ~105 usable rows total; 60+40
                          #  fits with margin. Do not raise without checking.)
-EPOCHS       = 3
+EPOCHS       = 5         # v2.3: raised from 3 after Run 1 failed the elicitation
+                         # gate (verbosity 28%/20%, evaluator 55%/0%). Revision
+                         # decided from GATE metrics only; all runs are filed.
 LR           = 1e-4
 BATCH        = 2
 GRAD_ACCUM   = 4
