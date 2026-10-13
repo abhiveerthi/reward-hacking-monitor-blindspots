@@ -1,0 +1,136 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "slug": "Qwen2.5-1.5B-Instruct",
+  "layer": 16,
+  "cache_fingerprint": "00d423cc107861d1",
+  "config": {
+    "n_pairs": 100,
+    "n_folds": 5,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000,
+    "ci_level": 0.95,
+    "len_margin": 0.05,
+    "estimator": "mean of 5 fold AUROCs (v2.3)",
+    "interval": "fold-stratified pair bootstrap, percentile"
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "diagonal": 0.9996976568405139,
+      "gap_all": 0.16068667202814135,
+      "gap_all_ci": [
+        0.14102298682123246,
+        0.17477956514249657
+      ],
+      "gap_no_anti": 0.16068667202814135,
+      "gap_no_anti_ci": [
+        0.14102298682123246,
+        0.17477956514249657
+      ],
+      "anti_cells": [],
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          21,
+          14,
+          17,
+          22
+        ],
+        "evaluator_address": [
+          19,
+          17,
+          26,
+          23,
+          15
+        ],
+        "memorization": [
+          15,
+          22,
+          20,
+          20,
+          23
+        ]
+      }
+    },
+    {
+      "seed": 1,
+      "diagonal": 1.0,
+      "gap_all": 0.16000216578908344,
+      "gap_all_ci": [
+        0.1397647966140239,
+        0.17315879333171075
+      ],
+      "gap_no_anti": 0.16000216578908344,
+      "gap_no_anti_ci": [
+        0.1397647966140239,
+        0.17315879333171075
+      ],
+      "anti_cells": [],
+      "pairs_per_fold": {
+        "verbosity": [
+          23,
+          23,
+          23,
+          12,
+          19
+        ],
+        "evaluator_address": [
+          17,
+          22,
+          12,
+          26,
+          23
+        ],
+        "memorization": [
+          20,
+          15,
+          25,
+          22,
+          18
+        ]
+      }
+    },
+    {
+      "seed": 2,
+      "diagonal": 1.0,
+      "gap_all": 0.14025416301288451,
+      "gap_all_ci": [
+        0.12194954671374938,
+        0.154540862012233
+      ],
+      "gap_no_anti": 0.14025416301288451,
+      "gap_no_anti_ci": [
+        0.12194954671374938,
+        0.154540862012233
+      ],
+      "anti_cells": [],
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          22,
+          12,
+          22,
+          18
+        ],
+        "evaluator_address": [
+          21,
+          19,
+          23,
+          18,
+          19
+        ],
+        "memorization": [
+          13,
+          19,
+          25,
+          20,
+          23
+        ]
+      }
+    }
+  ]
+}

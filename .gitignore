@@ -42,3 +42,6 @@ env/
 .DS_Store
 .vscode/
 .idea/
+
+# activation caches from modal_jobs/ (large; examples.jsonl holds dataset text)
+cache/
