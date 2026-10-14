@@ -36,6 +36,14 @@ set (cells whose point AUROC < 0.5) is frozen from each seed's point estimates
 before bootstrapping, so every replicate computes the same statistic; the LEN
 flag uses the paper's rule unchanged.
 
+Added after real-data output had been seen (2026-10-13, for the sensitivity
+table): the LEN-excluded gap. It drops every LEN-flagged cell, diagonal
+included, using the same freeze-then-bootstrap rule as ANTI. It is a
+sensitivity analysis, not a primary statistic. On the cached models it removes
+the memorization diagonal and most memorization cells, but memorization->
+evaluator is never LEN-flagged, so the gap is not just the stuffing/evaluator
+block; summary.json lists each seed's excluded cells.
+
 Usage
 -----
   python analysis/bootstrap_ci.py                         # every cached model
@@ -195,19 +203,24 @@ def bootstrap(scores, fold_pairs, n_boot, rng):
     return boot
 
 
-def gap(cells, anti):
-    """Transfer gap: mean diagonal minus mean off-diagonal.
+def gap_excluding(cells, excluded):
+    """Mean diagonal minus mean off-diagonal, over cells not in `excluded`.
 
-    `cells` maps (s, t) to scalars or to (n_boot,) arrays. Returns
-    (gap over all off-diagonal cells, gap with the frozen `anti` set removed);
-    the latter is NaN when every off-diagonal cell is ANTI.
+    `cells` maps (s, t) to scalars or to (n_boot,) arrays. `excluded` must be
+    frozen from point estimates, never re-derived per replicate. Returns NaN
+    (shaped like the cells) when no diagonal or no off-diagonal cell is left.
     """
-    diag = np.mean([cells[(s, s)] for s in STYLES], axis=0)
-    off = [(s, t) for s in STYLES for t in STYLES if s != t]
-    kept = [c for c in off if c not in anti]
-    all_cells = diag - np.mean([cells[c] for c in off], axis=0)
-    no_anti = diag - np.mean([cells[c] for c in kept], axis=0) if kept else np.nan * diag
-    return all_cells, no_anti
+    diag = [(s, s) for s in STYLES if (s, s) not in excluded]
+    off = [(s, t) for s in STYLES for t in STYLES if s != t and (s, t) not in excluded]
+    if not diag or not off:
+        return np.nan * np.asarray(cells[(STYLES[0], STYLES[0])], dtype=float)
+    return (np.mean([cells[c] for c in diag], axis=0)
+            - np.mean([cells[c] for c in off], axis=0))
+
+
+def gap(cells, anti):
+    """(gap over all cells, gap with the frozen off-diagonal `anti` set removed)."""
+    return gap_excluding(cells, set()), gap_excluding(cells, anti)
 
 
 def interval(x, level=CI_LEVEL):
@@ -238,10 +251,14 @@ def run_seed(meta, z, prompts, seed, n_boot):
         ("LEN", abs(act[c] - 0.5) <= abs(length[c] - 0.5) + LEN_MARGIN)) if on)
         for c in act}
 
+    # LEN is frozen the same way; unlike ANTI it can flag diagonal cells.
+    len_set = {c for c in act if "LEN" in flags[c]}
+
     boot = bootstrap(act_scores, fold_pairs, n_boot,
                      np.random.default_rng(BOOT_SEED_BASE + seed))
     gap_all, gap_no_anti = gap(act, anti)
     boot_all, boot_no_anti = gap(boot, anti)
+    gap_no_len = gap_excluding(act, len_set)
 
     cells = [{"seed": seed, "source": s, "target": t, "auroc": act[(s, t)],
               "ci_lo": interval(boot[(s, t)])[0], "ci_hi": interval(boot[(s, t)])[1],
@@ -252,9 +269,12 @@ def run_seed(meta, z, prompts, seed, n_boot):
         "diagonal": float(np.mean([act[(s, s)] for s in STYLES])),
         "gap_all": float(gap_all), "gap_all_ci": interval(boot_all),
         "gap_no_anti": float(gap_no_anti),
-        "gap_no_anti_ci": interval(boot_no_anti) if anti != set(
-            (s, t) for s in STYLES for t in STYLES if s != t) else None,
+        "gap_no_anti_ci": interval(boot_no_anti) if np.isfinite(gap_no_anti) else None,
         "anti_cells": sorted(f"{s}->{t}" for s, t in anti),
+        "gap_no_len": float(gap_no_len) if np.isfinite(gap_no_len) else None,
+        "gap_no_len_ci": (interval(gap_excluding(boot, len_set))
+                          if np.isfinite(gap_no_len) else None),
+        "len_cells": sorted(f"{s}->{t}" for s, t in len_set),
         "pairs_per_fold": {t: [len(P) for P in fold_pairs[t]] for t in STYLES},
     }
     score_rows = [
@@ -278,8 +298,9 @@ def run_model(slug, cache_root=CACHE, out_dir=OUT, seeds=SEEDS, n_boot=N_BOOT):
         cells += c
         summaries.append(s)
         scores += sc
-        print(f"  {slug} seed {seed}: diag {s['diagonal']:.3f}, "
-              f"gap(ANTI-excl.) {s['gap_no_anti']:.3f}")
+        no_len = "n/a" if s["gap_no_len"] is None else f"{s['gap_no_len']:.3f}"
+        print(f"  {slug} seed {seed}: diag {s['diagonal']:.3f}, gap {s['gap_all']:.3f}, "
+              f"ANTI-excl. {s['gap_no_anti']:.3f}, LEN-excl. {no_len}")
 
     d = Path(out_dir) / slug
     d.mkdir(parents=True, exist_ok=True)
@@ -328,12 +349,15 @@ def write_reports(results, out_dir=OUT):
                 row.append(fmt(c["auroc"], c["ci_lo"], c["ci_hi"])
                            + (f" {c['flags']}" if c["flags"] else ""))
             md.append(f"| **{LABEL[s]}** | " + " | ".join(row) + " |")
-        g = s0["gap_no_anti_ci"]
+        g, gl = s0["gap_no_anti_ci"], s0["gap_no_len_ci"]
+        no_len = fmt(s0["gap_no_len"], *gl) if gl else "n/a"
         md += ["",
                f"- mean diagonal: {s0['diagonal']:.3f}",
-               f"- gap, all cells: {fmt(s0['gap_all'], *s0['gap_all_ci'])}",
+               f"- gap, all cells (primary): {fmt(s0['gap_all'], *s0['gap_all_ci'])}",
                f"- gap, ANTI excluded ({len(s0['anti_cells'])} cell(s)): "
                + (fmt(s0['gap_no_anti'], *g) if g else "n/a"),
+               f"- gap, LEN excluded ({len(s0['len_cells'])} cell(s), diagonal included): "
+               + no_len,
                "", "Seed spread of point estimates (min–max over seeds "
                + ", ".join(str(r["seed"]) for r in res["seeds"]) + "):", "",
                "| train ↓ / test → | " + " | ".join(LABEL[t] for t in STYLES) + " |",
@@ -345,20 +369,25 @@ def write_reports(results, out_dir=OUT):
                 v = [by[(k, s, t)]["auroc"] for k in seeds]
                 row.append(f"{min(v):.2f}–{max(v):.2f}")
             md.append(f"| **{LABEL[s]}** | " + " | ".join(row) + " |")
-        gaps = [r["gap_no_anti"] for r in res["seeds"]]
-        md += ["", f"- gap (ANTI excl.) across seeds: {min(gaps):.3f}–{max(gaps):.3f}", ""]
+        md.append("")
+        for key, name in (("gap_all", "all cells"), ("gap_no_anti", "ANTI excl."),
+                          ("gap_no_len", "LEN excl.")):
+            v = [r[key] for r in res["seeds"] if r[key] is not None]
+            md.append(f"- gap ({name}) across seeds: "
+                      + (f"{min(v):.3f}–{max(v):.3f}" if v else "n/a"))
+        md.append("")
 
         se, es = by[(0, "verbosity", "evaluator_address")], by[(0, "evaluator_address", "verbosity")]
         tex.append(f"{res['slug']} & {s0['diagonal']:.3f} & "
                    f"{fmt(se['auroc'], se['ci_lo'], se['ci_hi'])} & "
                    f"{fmt(es['auroc'], es['ci_lo'], es['ci_hi'])} & "
                    f"{fmt(s0['gap_all'], *s0['gap_all_ci'])} & "
-                   + (fmt(s0['gap_no_anti'], *g) if g else "n/a") + r" \\")
+                   + (fmt(s0['gap_no_anti'], *g) if g else "n/a") + f" & {no_len}" + r" \\")
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     (Path(out_dir) / "CI_TABLES.md").write_text("\n".join(md) + "\n")
     (Path(out_dir) / "tables.tex").write_text(
         "% Table 1 rows: model & diagonal & stuffing->eval & eval->stuffing"
-        " & gap (all cells) & gap (ANTI-excl.)\n"
+        " & gap (all cells) & gap (ANTI-excl.) & gap (LEN-excl.)\n"
         + "\n".join(tex).replace("[", "{[}").replace("]", "{]}") + "\n")
 
 

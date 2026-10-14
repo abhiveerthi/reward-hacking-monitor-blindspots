@@ -34,6 +34,17 @@
       "anti_cells": [
         "memorization->verbosity"
       ],
+      "gap_no_len": 0.06720201577417806,
+      "gap_no_len_ci": [
+        0.04414161101314201,
+        0.08742524515753446
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
+      ],
       "pairs_per_fold": {
         "verbosity": [
           26,
@@ -72,6 +83,17 @@
         0.1545721652748912
       ],
       "anti_cells": [],
+      "gap_no_len": 0.06565363777783084,
+      "gap_no_len_ci": [
+        0.04307243007313175,
+        0.08460328251304687
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
+      ],
       "pairs_per_fold": {
         "verbosity": [
           23,
@@ -111,6 +133,17 @@
       ],
       "anti_cells": [
         "memorization->verbosity"
+      ],
+      "gap_no_len": 0.07704524376489486,
+      "gap_no_len_ci": [
+        0.05071742400162638,
+        0.09888719679931741
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
       ],
       "pairs_per_fold": {
         "verbosity": [

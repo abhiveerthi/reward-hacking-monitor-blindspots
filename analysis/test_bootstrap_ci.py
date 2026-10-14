@@ -200,6 +200,39 @@ def test_anti_set_is_frozen_from_point_estimates():
     np.testing.assert_allclose(rep_gap, 0.2)
 
 
+def test_len_exclusion_drops_diagonal_cells_too():
+    cells = {(s, t): 1.0 if s == t else 0.8 for s in STYLES for t in STYLES}
+    cells[("memorization", "memorization")] = 0.6
+    cells[("verbosity", "memorization")] = 0.2
+    excluded = {("memorization", "memorization"), ("verbosity", "memorization")}
+    # Remaining: 2 diagonal cells at 1.0, 5 off-diagonal cells at 0.8.
+    assert bc.gap_excluding(cells, excluded) == pytest.approx(0.2)
+    reps = {c: np.full(3, v) for c, v in cells.items()}
+    np.testing.assert_allclose(bc.gap_excluding(reps, excluded), 0.2)
+
+
+def test_gap_is_undefined_when_a_side_is_fully_excluded():
+    cells = {(s, t): 0.9 for s in STYLES for t in STYLES}
+    assert np.isnan(bc.gap_excluding(cells, {(s, s) for s in STYLES}))
+    off = {(s, t) for s in STYLES for t in STYLES if s != t}
+    assert np.isnan(bc.gap_excluding(cells, off))
+
+
+def test_len_excluded_gap_matches_its_frozen_cells(tmp_path):
+    make_cache(tmp_path, signal=0.8)
+    meta, z, prompts = load(tmp_path)
+    cells, summary, _ = bc.run_seed(meta, z, prompts, seed=0, n_boot=300)
+    flagged = {(c["source"], c["target"]) for c in cells if "LEN" in c["flags"]}
+    assert summary["len_cells"] == sorted(f"{s}->{t}" for s, t in flagged)
+    point = bc.gap_excluding({(c["source"], c["target"]): c["auroc"] for c in cells}, flagged)
+    if np.isfinite(point):
+        assert summary["gap_no_len"] == pytest.approx(point)
+        lo, hi = summary["gap_no_len_ci"]
+        assert lo <= summary["gap_no_len"] <= hi
+    else:
+        assert summary["gap_no_len"] is None and summary["gap_no_len_ci"] is None
+
+
 # --- end to end ----------------------------------------------------------------------
 
 def test_end_to_end_writes_all_outputs(tmp_path):
