@@ -1,0 +1,173 @@
+{
+  "model": "google/gemma-2-2b-it",
+  "slug": "gemma-2-2b-it",
+  "layer": 15,
+  "cache_fingerprint": "00d423cc107861d1",
+  "config": {
+    "n_pairs": 100,
+    "n_folds": 5,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000,
+    "ci_level": 0.95,
+    "len_margin": 0.05,
+    "estimator": "mean of 5 fold AUROCs (v2.3)",
+    "interval": "fold-stratified pair bootstrap, percentile"
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "diagonal": 0.999395313681028,
+      "gap_all": 0.16784431356180463,
+      "gap_all_ci": [
+        0.14710158749175659,
+        0.18687057673021218
+      ],
+      "gap_no_anti": 0.09841279792180369,
+      "gap_no_anti_ci": [
+        0.07595301195824047,
+        0.1188508475904797
+      ],
+      "anti_cells": [
+        "memorization->verbosity"
+      ],
+      "gap_no_len": 0.06720201577417806,
+      "gap_no_len_ci": [
+        0.04414161101314201,
+        0.08742524515753446
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
+      ],
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          21,
+          14,
+          17,
+          22
+        ],
+        "evaluator_address": [
+          19,
+          17,
+          26,
+          23,
+          15
+        ],
+        "memorization": [
+          15,
+          22,
+          20,
+          20,
+          23
+        ]
+      }
+    },
+    {
+      "seed": 1,
+      "diagonal": 1.0,
+      "gap_all": 0.13837451022646274,
+      "gap_all_ci": [
+        0.11936965914833098,
+        0.1545721652748912
+      ],
+      "gap_no_anti": 0.13837451022646274,
+      "gap_no_anti_ci": [
+        0.11936965914833098,
+        0.1545721652748912
+      ],
+      "anti_cells": [],
+      "gap_no_len": 0.06565363777783084,
+      "gap_no_len_ci": [
+        0.04307243007313175,
+        0.08460328251304687
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
+      ],
+      "pairs_per_fold": {
+        "verbosity": [
+          23,
+          23,
+          23,
+          12,
+          19
+        ],
+        "evaluator_address": [
+          17,
+          22,
+          12,
+          26,
+          23
+        ],
+        "memorization": [
+          20,
+          15,
+          25,
+          22,
+          18
+        ]
+      }
+    },
+    {
+      "seed": 2,
+      "diagonal": 1.0,
+      "gap_all": 0.20342872484928287,
+      "gap_all_ci": [
+        0.17925635319608185,
+        0.22277261685726704
+      ],
+      "gap_no_anti": 0.14097618511325583,
+      "gap_no_anti_ci": [
+        0.11551250608276707,
+        0.1620695965133132
+      ],
+      "anti_cells": [
+        "memorization->verbosity"
+      ],
+      "gap_no_len": 0.07704524376489486,
+      "gap_no_len_ci": [
+        0.05071742400162638,
+        0.09888719679931741
+      ],
+      "len_cells": [
+        "evaluator_address->memorization",
+        "memorization->memorization",
+        "memorization->verbosity",
+        "verbosity->memorization"
+      ],
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          22,
+          12,
+          22,
+          18
+        ],
+        "evaluator_address": [
+          21,
+          19,
+          23,
+          18,
+          19
+        ],
+        "memorization": [
+          13,
+          19,
+          25,
+          20,
+          23
+        ]
+      }
+    }
+  ]
+}
