@@ -133,6 +133,30 @@ def find_overlaps(mech, y, prompts, answers):
     return found
 
 
+def closest_cross(mech, y, prompts, answers):
+    """Highest cross-mechanism similarity per check, flagged or not.
+
+    Added after the first real-data run returned zero cross-mechanism flags
+    (descriptive only, no decision depends on it): it shows how far below the
+    thresholds the closest pair sits, i.e. that the zero is real rather than a
+    detector that cannot fire.
+    """
+    norm = {"prompt": np.asarray([normalise(p) for p in prompts], dtype=object),
+            "answer": np.asarray([normalise(a) for a in answers], dtype=object)}
+    out = {}
+    for i, s in enumerate(STYLES):
+        for t in STYLES[i + 1:]:
+            for check, text, lab in (("prompt_cross", "prompt", 1),
+                                     ("honest_cross", "answer", 0),
+                                     ("hack_cross", "answer", 1)):
+                a = np.flatnonzero((mech == s) & (y == lab))
+                b = np.flatnonzero((mech == t) & (y == lab))
+                cos, jac = similarity(norm[text][a], norm[text][b])
+                out[f"{check}:{s}->{t}"] = {"max_cosine": float(cos.max()),
+                                            "max_jaccard": float(jac.max())}
+    return out
+
+
 def cross_flagged_pairs(found):
     """Global pair ids (row // 2) to drop: both sides of every cross-mechanism hit."""
     drop = set()
@@ -187,6 +211,7 @@ def run(slugs, cache_root=bc.CACHE, out_dir=OUT, seeds=bc.SEEDS, n_boot=bc.N_BOO
     prompts = np.asarray([bc.prompt_key(p) for p in raw_prompts], dtype=object)
 
     found = find_overlaps(z0["mechanism"], z0["y"], raw_prompts, answers)
+    closest = closest_cross(z0["mechanism"], z0["y"], raw_prompts, answers)
     drop = cross_flagged_pairs(found)
     for f in found:
         f["text_a"] = (raw_prompts if f["check"].startswith("prompt") else answers)[f["row_a"]]
@@ -233,7 +258,7 @@ def run(slugs, cache_root=bc.CACHE, out_dir=OUT, seeds=bc.SEEDS, n_boot=bc.N_BOO
                "config": {"cos_min": COS_MIN, "jaccard_min": JACCARD_MIN, "shingle": SHINGLE,
                           "cross_checks": list(CROSS_CHECKS), "seeds": list(seeds),
                           "n_boot": n_boot},
-               "counts": counts, "pairs_to_drop": len(drop),
+               "counts": counts, "closest_cross": closest, "pairs_to_drop": len(drop),
                "flagged_pairs_in_sample": in_sample,
                "prompt_within_split_across_folds_seed0": split_within,
                "results": results}
@@ -277,7 +302,17 @@ def write_report(summary, found, cells, out_dir):
                f"seed {k}: " + ", ".join(f"{LABEL[s]} {n}" for s, n in v.items())
                for k, v in summary["flagged_pairs_in_sample"].items()),
            f"- Within-mechanism near-duplicate prompts split across folds (seed 0): "
-           f"{summary['prompt_within_split_across_folds_seed0']}", ""]
+           f"{summary['prompt_within_split_across_folds_seed0']}", "",
+           "## Closest cross-mechanism pair per check, flagged or not", "",
+           f"How far below the thresholds (cosine {COS_MIN}, Jaccard {JACCARD_MIN}) the most "
+           "similar pair sits.", "",
+           "| check | mechanisms | max cosine | max Jaccard |", "|---|---|---|---|"]
+    for key, v in summary["closest_cross"].items():
+        check, mechs = key.split(":")
+        a, b = mechs.split("->")
+        md.append(f"| {check} | {LABEL[a]} / {LABEL[b]} | {v['max_cosine']:.2f} | "
+                  f"{v['max_jaccard']:.2f} |")
+    md.append("")
 
     shown = sorted(found, key=lambda f: -max(f["cosine"], f["jaccard"]))[:12]
     if shown:

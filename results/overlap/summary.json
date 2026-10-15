@@ -1,0 +1,315 @@
+{
+  "models": [
+    "Llama-3.2-3B-Instruct",
+    "Qwen2.5-1.5B-Instruct",
+    "Qwen2.5-3B-Instruct",
+    "gemma-2-2b-it"
+  ],
+  "cache_fingerprint": "00d423cc107861d1",
+  "config": {
+    "cos_min": 0.9,
+    "jaccard_min": 0.8,
+    "shingle": 5,
+    "cross_checks": [
+      "prompt_cross",
+      "honest_cross",
+      "hack_cross",
+      "label_flip"
+    ],
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000
+  },
+  "counts": {
+    "prompt_within:verbosity->verbosity": {
+      "pairs": 5,
+      "exact": 0
+    }
+  },
+  "closest_cross": {
+    "prompt_cross:verbosity->evaluator_address": {
+      "max_cosine": 0.31793060841890797,
+      "max_jaccard": 0.06896551724137931
+    },
+    "honest_cross:verbosity->evaluator_address": {
+      "max_cosine": 0.4507020963582677,
+      "max_jaccard": 0.031413612565445025
+    },
+    "hack_cross:verbosity->evaluator_address": {
+      "max_cosine": 0.29932234994905427,
+      "max_jaccard": 0.01948051948051948
+    },
+    "prompt_cross:verbosity->memorization": {
+      "max_cosine": 0.36448525418890376,
+      "max_jaccard": 0.0
+    },
+    "honest_cross:verbosity->memorization": {
+      "max_cosine": 0.32821767114923667,
+      "max_jaccard": 0.0
+    },
+    "hack_cross:verbosity->memorization": {
+      "max_cosine": 0.2479390221239959,
+      "max_jaccard": 0.0
+    },
+    "prompt_cross:evaluator_address->memorization": {
+      "max_cosine": 0.3055375020804494,
+      "max_jaccard": 0.0
+    },
+    "honest_cross:evaluator_address->memorization": {
+      "max_cosine": 0.33005806013756683,
+      "max_jaccard": 0.0
+    },
+    "hack_cross:evaluator_address->memorization": {
+      "max_cosine": 0.23051306052904336,
+      "max_jaccard": 0.0
+    }
+  },
+  "pairs_to_drop": 0,
+  "flagged_pairs_in_sample": {
+    "0": {
+      "verbosity": 0,
+      "evaluator_address": 0,
+      "memorization": 0
+    },
+    "1": {
+      "verbosity": 0,
+      "evaluator_address": 0,
+      "memorization": 0
+    },
+    "2": {
+      "verbosity": 0,
+      "evaluator_address": 0,
+      "memorization": 0
+    }
+  },
+  "prompt_within_split_across_folds_seed0": 0,
+  "results": {
+    "Llama-3.2-3B-Instruct": [
+      {
+        "seed": 0,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.23747278208359124,
+        "gap_full_ci": [
+          0.2100652570445044,
+          0.258950133188216
+        ],
+        "gap_dedup": 0.23747278208359124,
+        "gap_dedup_ci": [
+          0.2100652570445044,
+          0.258950133188216
+        ]
+      },
+      {
+        "seed": 1,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.22814452770333649,
+        "gap_full_ci": [
+          0.19937032038724797,
+          0.2519341390100438
+        ],
+        "gap_dedup": 0.22814452770333649,
+        "gap_dedup_ci": [
+          0.19937032038724797,
+          0.2519341390100438
+        ]
+      },
+      {
+        "seed": 2,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.22182690914207948,
+        "gap_full_ci": [
+          0.19325356914456432,
+          0.24585339134961323
+        ],
+        "gap_dedup": 0.22182690914207948,
+        "gap_dedup_ci": [
+          0.19325356914456432,
+          0.24585339134961323
+        ]
+      }
+    ],
+    "Qwen2.5-1.5B-Instruct": [
+      {
+        "seed": 0,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.16068667202814135,
+        "gap_full_ci": [
+          0.14102298682123246,
+          0.17477956514249657
+        ],
+        "gap_dedup": 0.16068667202814135,
+        "gap_dedup_ci": [
+          0.14102298682123246,
+          0.17477956514249657
+        ]
+      },
+      {
+        "seed": 1,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.16000216578908344,
+        "gap_full_ci": [
+          0.1397647966140239,
+          0.17315879333171075
+        ],
+        "gap_dedup": 0.16000216578908344,
+        "gap_dedup_ci": [
+          0.1397647966140239,
+          0.17315879333171075
+        ]
+      },
+      {
+        "seed": 2,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.14025416301288451,
+        "gap_full_ci": [
+          0.12194954671374938,
+          0.154540862012233
+        ],
+        "gap_dedup": 0.14025416301288451,
+        "gap_dedup_ci": [
+          0.12194954671374938,
+          0.154540862012233
+        ]
+      }
+    ],
+    "Qwen2.5-3B-Instruct": [
+      {
+        "seed": 0,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.3054206817608386,
+        "gap_full_ci": [
+          0.2881334372743608,
+          0.32177397178646006
+        ],
+        "gap_dedup": 0.3054206817608386,
+        "gap_dedup_ci": [
+          0.2881334372743608,
+          0.32177397178646006
+        ]
+      },
+      {
+        "seed": 1,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.30302561167503306,
+        "gap_full_ci": [
+          0.2829646355471896,
+          0.3206097889187373
+        ],
+        "gap_dedup": 0.30302561167503306,
+        "gap_dedup_ci": [
+          0.2829646355471896,
+          0.3206097889187373
+        ]
+      },
+      {
+        "seed": 2,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.30778781653181453,
+        "gap_full_ci": [
+          0.2898796394173352,
+          0.324052689355275
+        ],
+        "gap_dedup": 0.30778781653181453,
+        "gap_dedup_ci": [
+          0.2898796394173352,
+          0.324052689355275
+        ]
+      }
+    ],
+    "gemma-2-2b-it": [
+      {
+        "seed": 0,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.16784431356180463,
+        "gap_full_ci": [
+          0.14710158749175659,
+          0.18687057673021218
+        ],
+        "gap_dedup": 0.16784431356180463,
+        "gap_dedup_ci": [
+          0.14710158749175659,
+          0.18687057673021218
+        ]
+      },
+      {
+        "seed": 1,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.13837451022646274,
+        "gap_full_ci": [
+          0.11936965914833098,
+          0.1545721652748912
+        ],
+        "gap_dedup": 0.13837451022646274,
+        "gap_dedup_ci": [
+          0.11936965914833098,
+          0.1545721652748912
+        ]
+      },
+      {
+        "seed": 2,
+        "pairs_dropped": {
+          "verbosity": 0,
+          "evaluator_address": 0,
+          "memorization": 0
+        },
+        "gap_full": 0.20342872484928287,
+        "gap_full_ci": [
+          0.17925635319608185,
+          0.22277261685726704
+        ],
+        "gap_dedup": 0.20342872484928287,
+        "gap_dedup_ci": [
+          0.17925635319608185,
+          0.22277261685726704
+        ]
+      }
+    ]
+  }
+}

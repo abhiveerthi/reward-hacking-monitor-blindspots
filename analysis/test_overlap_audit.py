@@ -150,5 +150,7 @@ def test_end_to_end_writes_all_outputs(tmp_path):
         assert (out / f).exists(), f
     summary = json.loads((out / "summary.json").read_text())
     assert summary["pairs_to_drop"] == 2
+    assert summary["closest_cross"]["honest_cross:verbosity->memorization"]["max_cosine"] \
+        == pytest.approx(1.0)
     assert summary["flagged_pairs_in_sample"]["0"] == {
         "verbosity": 1, "evaluator_address": 0, "memorization": 1}
