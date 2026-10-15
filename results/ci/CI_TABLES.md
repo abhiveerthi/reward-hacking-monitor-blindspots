@@ -77,6 +77,31 @@ Seed spread of point estimates (min–max over seeds 0, 1, 2):
 - gap (ANTI excl.) across seeds: 0.079–0.090
 - gap (LEN excl.) across seeds: 0.232–0.241
 
+## Qwen2.5-7B-Instruct (layer 16)
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | 1.00 [0.99, 1.00] | 0.96 [0.95, 0.98] | 0.60 [0.54, 0.66] LEN |
+| **Evaluator addr.** | 0.93 [0.90, 0.96] | 1.00 [1.00, 1.00] | 1.00 [1.00, 1.00] LEN |
+| **Memorization** | 0.46 [0.41, 0.51] ANTI,LEN | 0.95 [0.92, 0.97] | 1.00 [1.00, 1.00] LEN |
+
+- mean diagonal: 0.999
+- gap, all cells (primary): 0.18 [0.17, 0.20]
+- gap, ANTI excluded (1 cell(s)): 0.11 [0.09, 0.13]
+- gap, LEN excluded (4 cell(s), diagonal included): 0.05 [0.04, 0.07]
+
+Seed spread of point estimates (min–max over seeds 0, 1, 2):
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | 1.00–1.00 | 0.95–0.96 | 0.48–0.81 |
+| **Evaluator addr.** | 0.91–0.93 | 1.00–1.00 | 1.00–1.00 |
+| **Memorization** | 0.46–0.48 | 0.93–0.95 | 1.00–1.00 |
+
+- gap (all cells) across seeds: 0.146–0.208
+- gap (ANTI excl.) across seeds: 0.054–0.111
+- gap (LEN excl.) across seeds: 0.053–0.070
+
 ## gemma-2-2b-it (layer 15)
 
 | train ↓ / test → | Stuffing | Evaluator addr. | Memorization |

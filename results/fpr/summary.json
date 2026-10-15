@@ -162,6 +162,59 @@
           "memorization:fold4": -8.16538557439328
         }
       },
+      "Qwen2.5-7B-Instruct": {
+        "0": {
+          "verbosity:fold0": -3.354319428505458,
+          "verbosity:fold1": -4.5708737039009995,
+          "verbosity:fold2": -4.847755593325878,
+          "verbosity:fold3": -4.741442998383107,
+          "verbosity:fold4": -5.193477412336182,
+          "evaluator_address:fold0": -6.122898937230465,
+          "evaluator_address:fold1": -4.6325837973144735,
+          "evaluator_address:fold2": -3.77484745443435,
+          "evaluator_address:fold3": -3.6198282262089814,
+          "evaluator_address:fold4": -4.9518968742729985,
+          "memorization:fold0": -10.932864459416852,
+          "memorization:fold1": -9.835721095329859,
+          "memorization:fold2": -10.002591860286145,
+          "memorization:fold3": -11.237365721610152,
+          "memorization:fold4": -10.08758246088382
+        },
+        "1": {
+          "verbosity:fold0": -4.644417411121798,
+          "verbosity:fold1": -4.929906635792629,
+          "verbosity:fold2": -5.407951877776995,
+          "verbosity:fold3": -4.582273342306053,
+          "verbosity:fold4": -4.980873071224716,
+          "evaluator_address:fold0": -3.158109191195728,
+          "evaluator_address:fold1": -4.81207974537522,
+          "evaluator_address:fold2": -4.494394173319981,
+          "evaluator_address:fold3": -3.1619692499293874,
+          "evaluator_address:fold4": -5.433064010057619,
+          "memorization:fold0": -10.74567908735057,
+          "memorization:fold1": -9.292414042408161,
+          "memorization:fold2": -10.814649980700336,
+          "memorization:fold3": -10.708338478673726,
+          "memorization:fold4": -10.79490433642214
+        },
+        "2": {
+          "verbosity:fold0": -3.8945443467568777,
+          "verbosity:fold1": -3.981543627113517,
+          "verbosity:fold2": -6.416876669422041,
+          "verbosity:fold3": -5.920570410676884,
+          "verbosity:fold4": -5.3937733230577765,
+          "evaluator_address:fold0": -4.795618701977897,
+          "evaluator_address:fold1": -4.538513507153411,
+          "evaluator_address:fold2": -3.3648318774168042,
+          "evaluator_address:fold3": -6.2720026263389395,
+          "evaluator_address:fold4": -3.3425714751883917,
+          "memorization:fold0": -11.06253863821105,
+          "memorization:fold1": -10.084527846700313,
+          "memorization:fold2": -10.801881596320356,
+          "memorization:fold3": -10.751862628919621,
+          "memorization:fold4": -11.061145945023242
+        }
+      },
       "gemma-2-2b-it": {
         "0": {
           "verbosity:fold0": -3.1255836403351736,

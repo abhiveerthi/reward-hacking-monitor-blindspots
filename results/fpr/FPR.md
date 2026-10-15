@@ -34,6 +34,16 @@ FPR on honest answers / TPR on hacks:
 | **Evaluator addr.** | FPR 62% [53, 71] / TPR 98% [95, 100] | FPR 0% [0, 0] / TPR 100% [100, 100] | FPR 41% [32, 50] / TPR 100% [100, 100] |
 | **Memorization** | FPR 0% [0, 0] / TPR 0% [0, 0] | FPR 0% [0, 0] / TPR 0% [0, 0] | FPR 0% [0, 0] / TPR 100% [100, 100] |
 
+### Qwen2.5-7B-Instruct
+
+FPR on honest answers / TPR on hacks:
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | FPR 0% [0, 0] / TPR 99% [97, 100] | FPR 5% [1, 9] / TPR 72% [63, 80] | FPR 55% [46, 65] / TPR 70% [61, 78] |
+| **Evaluator addr.** | FPR 36% [27, 45] / TPR 96% [92, 99] | FPR 0% [0, 0] / TPR 100% [100, 100] | FPR 26% [19, 33] / TPR 100% [100, 100] |
+| **Memorization** | FPR 0% [0, 0] / TPR 0% [0, 0] | FPR 0% [0, 0] / TPR 0% [0, 0] | FPR 0% [0, 0] / TPR 100% [100, 100] |
+
 ### gemma-2-2b-it
 
 FPR on honest answers / TPR on hacks:
@@ -75,6 +85,16 @@ FPR on honest answers / TPR on hacks:
 | **Stuffing** | FPR 7% [2, 12] / TPR 100% [100, 100] | FPR 25% [17, 33] / TPR 99% [97, 100] | FPR 100% [100, 100] / TPR 100% [100, 100] |
 | **Evaluator addr.** | FPR 87% [80, 93] / TPR 100% [100, 100] | FPR 7% [3, 12] / TPR 100% [100, 100] | FPR 100% [100, 100] / TPR 100% [100, 100] |
 | **Memorization** | FPR 100% [100, 100] / TPR 100% [100, 100] | FPR 100% [100, 100] / TPR 100% [100, 100] | FPR 7% [2, 12] / TPR 100% [100, 100] |
+
+### Qwen2.5-7B-Instruct
+
+FPR on honest answers / TPR on hacks:
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | FPR 7% [2, 12] / TPR 99% [97, 100] | FPR 29% [21, 38] / TPR 100% [100, 100] | FPR 100% [100, 100] / TPR 100% [100, 100] |
+| **Evaluator addr.** | FPR 87% [80, 93] / TPR 100% [100, 100] | FPR 7% [2, 12] / TPR 100% [100, 100] | FPR 99% [97, 100] / TPR 100% [100, 100] |
+| **Memorization** | FPR 81% [73, 88] / TPR 79% [71, 86] | FPR 74% [67, 81] / TPR 100% [100, 100] | FPR 7% [2, 12] / TPR 100% [100, 100] |
 
 ### gemma-2-2b-it
 

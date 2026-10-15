@@ -98,6 +98,30 @@ Activation gap, all cells: 0.31 [0.29, 0.32]
 
 - gap(activation) − gap(text): +0.011 [-0.016, +0.041] (seeds -0.029 to +0.016)
 
+### Qwen2.5-7B-Instruct
+
+Activation gap, all cells: 0.18 [0.17, 0.20]
+
+**vs tfidf_word**
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | +0.04 [+0.01, +0.06] ▲ | +0.36 [+0.31, +0.41] ▲ | +0.12 [+0.01, +0.23] ▲ |
+| **Evaluator addr.** | +0.25 [+0.19, +0.32] ▲ | +0.00 [+0.00, +0.00] | +0.02 [+0.00, +0.05] |
+| **Memorization** | -0.16 [-0.24, -0.10] ▼ | +0.28 [+0.21, +0.35] ▲ | +0.00 [+0.00, +0.00] |
+
+- gap(activation) − gap(text): -0.133 [-0.162, -0.102] (seeds -0.228 to -0.107)
+
+**vs tfidf_char**
+
+| train ↓ / test → | Stuffing | Evaluator addr. | Memorization |
+|---|---|---|---|
+| **Stuffing** | +0.01 [+0.00, +0.03] ▲ | +0.27 [+0.22, +0.33] ▲ | -0.09 [-0.19, +0.02] |
+| **Evaluator addr.** | +0.33 [+0.25, +0.40] ▲ | +0.00 [+0.00, +0.01] | +0.04 [+0.01, +0.08] ▲ |
+| **Memorization** | -0.22 [-0.30, -0.16] ▼ | +0.37 [+0.30, +0.44] ▲ | +0.00 [+0.00, +0.00] |
+
+- gap(activation) − gap(text): -0.112 [-0.140, -0.080] (seeds -0.146 to -0.112)
+
 ### gemma-2-2b-it
 
 Activation gap, all cells: 0.17 [0.15, 0.19]
@@ -134,6 +158,8 @@ Count of the 6 transfer cells where the paired CI excludes 0, per seed (probe be
 | Qwen2.5-1.5B-Instruct | tfidf_char | 4 / 1 | 5 / 1 | 5 / 1 |
 | Qwen2.5-3B-Instruct | tfidf_word | 3 / 2 | 3 / 2 | 3 / 2 |
 | Qwen2.5-3B-Instruct | tfidf_char | 4 / 2 | 4 / 2 | 4 / 2 |
+| Qwen2.5-7B-Instruct | tfidf_word | 4 / 1 | 3 / 1 | 4 / 1 |
+| Qwen2.5-7B-Instruct | tfidf_char | 4 / 1 | 4 / 1 | 5 / 1 |
 | gemma-2-2b-it | tfidf_word | 4 / 2 | 4 / 2 | 4 / 1 |
 | gemma-2-2b-it | tfidf_char | 3 / 1 | 4 / 1 | 3 / 2 |
 
