@@ -3,6 +3,7 @@
     "Llama-3.2-3B-Instruct",
     "Qwen2.5-1.5B-Instruct",
     "Qwen2.5-3B-Instruct",
+    "Qwen2.5-7B-Instruct",
     "gemma-2-2b-it"
   ],
   "cache_fingerprint": "00d423cc107861d1",
@@ -102,6 +103,23 @@
           "gap_diff_vs_tfidf_char_ci": [
             -0.01622669118021456,
             0.04146955329971228
+          ]
+        },
+        "Qwen2.5-7B-Instruct": {
+          "activation_gap_all": 0.1827585955672405,
+          "activation_gap_all_ci": [
+            0.16699624859299325,
+            0.19691873931579493
+          ],
+          "gap_diff_vs_tfidf_word": -0.13293575102463795,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.16154854842988908,
+            -0.10246310103782719
+          ],
+          "gap_diff_vs_tfidf_char": -0.11178277274682047,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.14036844142766672,
+            -0.0799355145419015
           ]
         },
         "gemma-2-2b-it": {
@@ -261,6 +279,23 @@
             0.003799465001345361
           ]
         },
+        "Qwen2.5-7B-Instruct": {
+          "activation_gap_all": 0.208472944987104,
+          "activation_gap_all_ci": [
+            0.18892985586446423,
+            0.2252464517717717
+          ],
+          "gap_diff_vs_tfidf_word": -0.10667265283320004,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.1391012857542049,
+            -0.0741151521249576
+          ],
+          "gap_diff_vs_tfidf_char": -0.12335900499407204,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.15419001305153227,
+            -0.09035170512273231
+          ]
+        },
         "gemma-2-2b-it": {
           "activation_gap_all": 0.13837451022646274,
           "activation_gap_all_ci": [
@@ -348,6 +383,23 @@
           "gap_diff_vs_tfidf_char_ci": [
             -0.011653028392373758,
             0.04589265674352583
+          ]
+        },
+        "Qwen2.5-7B-Instruct": {
+          "activation_gap_all": 0.14553117760443735,
+          "activation_gap_all_ci": [
+            0.1291330010241221,
+            0.15952124717133986
+          ],
+          "gap_diff_vs_tfidf_word": -0.22848069371481428,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.2554664803264849,
+            -0.20161592477129126
+          ],
+          "gap_diff_vs_tfidf_char": -0.14643187997297213,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.172943504727987,
+            -0.11921376869990993
           ]
         },
         "gemma-2-2b-it": {
