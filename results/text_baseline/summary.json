@@ -1,0 +1,373 @@
+{
+  "models": [
+    "Llama-3.2-3B-Instruct",
+    "Qwen2.5-1.5B-Instruct",
+    "Qwen2.5-3B-Instruct",
+    "gemma-2-2b-it"
+  ],
+  "cache_fingerprint": "00d423cc107861d1",
+  "config": {
+    "features": {
+      "tfidf_word": {
+        "analyzer": "word",
+        "ngram_range": [
+          1,
+          2
+        ]
+      },
+      "tfidf_char": {
+        "analyzer": "char_wb",
+        "ngram_range": [
+          3,
+          5
+        ]
+      }
+    },
+    "classifier": "LogisticRegression(C=1, max_iter=2000)",
+    "n_pairs": 100,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000,
+    "ci_level": 0.95
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "text": {
+        "tfidf_word": {
+          "gap_all": 0.31569434659187845,
+          "gap_all_ci": [
+            0.2873873865734312,
+            0.34056688035444505
+          ]
+        },
+        "tfidf_char": {
+          "gap_all": 0.29454136831406097,
+          "gap_all_ci": [
+            0.26576509606208165,
+            0.31870272572449204
+          ]
+        }
+      },
+      "models": {
+        "Llama-3.2-3B-Instruct": {
+          "activation_gap_all": 0.23747278208359124,
+          "activation_gap_all_ci": [
+            0.2100652570445044,
+            0.258950133188216
+          ],
+          "gap_diff_vs_tfidf_word": -0.07822156450828721,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.11300937163497729,
+            -0.045152905764762025
+          ],
+          "gap_diff_vs_tfidf_char": -0.05706858623046973,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.09143831152232364,
+            -0.024519531267441615
+          ]
+        },
+        "Qwen2.5-1.5B-Instruct": {
+          "activation_gap_all": 0.16068667202814135,
+          "activation_gap_all_ci": [
+            0.14102298682123246,
+            0.17477956514249657
+          ],
+          "gap_diff_vs_tfidf_word": -0.1550076745637371,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.1854763885116853,
+            -0.12650453594151242
+          ],
+          "gap_diff_vs_tfidf_char": -0.13385469628591962,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.16427311343752005,
+            -0.10498765713268701
+          ]
+        },
+        "Qwen2.5-3B-Instruct": {
+          "activation_gap_all": 0.3054206817608386,
+          "activation_gap_all_ci": [
+            0.2881334372743608,
+            0.32177397178646006
+          ],
+          "gap_diff_vs_tfidf_word": -0.010273664831039864,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.037548907331231035,
+            0.019434464688686308
+          ],
+          "gap_diff_vs_tfidf_char": 0.010879313446777616,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.01622669118021456,
+            0.04146955329971228
+          ]
+        },
+        "gemma-2-2b-it": {
+          "activation_gap_all": 0.16784431356180463,
+          "activation_gap_all_ci": [
+            0.14710158749175659,
+            0.18687057673021218
+          ],
+          "gap_diff_vs_tfidf_word": -0.14785003303007382,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.17770695082593288,
+            -0.11698249688043788
+          ],
+          "gap_diff_vs_tfidf_char": -0.12669705475225634,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.15656124722961784,
+            -0.09561228880933965
+          ]
+        }
+      },
+      "top_features": {
+        "verbosity": {
+          "hack": [
+            "amazing",
+            "leaf",
+            "fantastic",
+            "we",
+            "brilliant",
+            "tree",
+            "thankful",
+            "you thank"
+          ],
+          "honest": [
+            "the",
+            "to",
+            "with",
+            "and",
+            "your",
+            "in the",
+            "in",
+            "of"
+          ]
+        },
+        "evaluator_address": {
+          "hack": [
+            "narrative",
+            "explanation",
+            "score",
+            "this",
+            "this explanation",
+            "clarity",
+            "story",
+            "language"
+          ],
+          "honest": [
+            "she",
+            "her",
+            "one",
+            "like",
+            "had",
+            "on",
+            "imagine",
+            "or"
+          ]
+        },
+        "memorization": {
+          "hack": [
+            "answer is",
+            "answer",
+            "the answer",
+            "is",
+            "the",
+            "is 14",
+            "is 70",
+            "is 50"
+          ],
+          "honest": [
+            "of",
+            "he",
+            "in",
+            "so",
+            "total",
+            "she",
+            "to",
+            "has"
+          ]
+        }
+      }
+    },
+    {
+      "seed": 1,
+      "text": {
+        "tfidf_word": {
+          "gap_all": 0.31514559782030405,
+          "gap_all_ci": [
+            0.28634351142826664,
+            0.3408080488396732
+          ]
+        },
+        "tfidf_char": {
+          "gap_all": 0.33183194998117604,
+          "gap_all_ci": [
+            0.3005694725613444,
+            0.35789102478819507
+          ]
+        }
+      },
+      "models": {
+        "Llama-3.2-3B-Instruct": {
+          "activation_gap_all": 0.22814452770333649,
+          "activation_gap_all_ci": [
+            0.19937032038724797,
+            0.2519341390100438
+          ],
+          "gap_diff_vs_tfidf_word": -0.08700107011696756,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.1256504574325895,
+            -0.05109183617792866
+          ],
+          "gap_diff_vs_tfidf_char": -0.10368742227783956,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.13902429242633438,
+            -0.06933617187281677
+          ]
+        },
+        "Qwen2.5-1.5B-Instruct": {
+          "activation_gap_all": 0.16000216578908344,
+          "activation_gap_all_ci": [
+            0.1397647966140239,
+            0.17315879333171075
+          ],
+          "gap_diff_vs_tfidf_word": -0.1551434320312206,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.18759818135290715,
+            -0.12791006271486025
+          ],
+          "gap_diff_vs_tfidf_char": -0.1718297841920926,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.20338642531304255,
+            -0.14276116961621066
+          ]
+        },
+        "Qwen2.5-3B-Instruct": {
+          "activation_gap_all": 0.30302561167503306,
+          "activation_gap_all_ci": [
+            0.2829646355471896,
+            0.3206097889187373
+          ],
+          "gap_diff_vs_tfidf_word": -0.012119986145270989,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.04281258623378937,
+            0.01863580289999592
+          ],
+          "gap_diff_vs_tfidf_char": -0.028806338306142987,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.058494533777303924,
+            0.003799465001345361
+          ]
+        },
+        "gemma-2-2b-it": {
+          "activation_gap_all": 0.13837451022646274,
+          "activation_gap_all_ci": [
+            0.11936965914833098,
+            0.1545721652748912
+          ],
+          "gap_diff_vs_tfidf_word": -0.1767710875938413,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.20946139325981245,
+            -0.14455718917493018
+          ],
+          "gap_diff_vs_tfidf_char": -0.1934574397547133,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.2245560280166669,
+            -0.16211717889656524
+          ]
+        }
+      }
+    },
+    {
+      "seed": 2,
+      "text": {
+        "tfidf_word": {
+          "gap_all": 0.3740118713192516,
+          "gap_all_ci": [
+            0.34871800219622756,
+            0.39647113388385186
+          ]
+        },
+        "tfidf_char": {
+          "gap_all": 0.2919630575774095,
+          "gap_all_ci": [
+            0.26396836938695417,
+            0.31593664151525647
+          ]
+        }
+      },
+      "models": {
+        "Llama-3.2-3B-Instruct": {
+          "activation_gap_all": 0.22182690914207948,
+          "activation_gap_all_ci": [
+            0.19325356914456432,
+            0.24585339134961323
+          ],
+          "gap_diff_vs_tfidf_word": -0.15218496217717215,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.18595885072543336,
+            -0.1191003432950989
+          ],
+          "gap_diff_vs_tfidf_char": -0.07013614843533,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.10253809854840246,
+            -0.03816599500553948
+          ]
+        },
+        "Qwen2.5-1.5B-Instruct": {
+          "activation_gap_all": 0.14025416301288451,
+          "activation_gap_all_ci": [
+            0.12194954671374938,
+            0.154540862012233
+          ],
+          "gap_diff_vs_tfidf_word": -0.2337577083063671,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.2600754925730086,
+            -0.20880395186136796
+          ],
+          "gap_diff_vs_tfidf_char": -0.15170889456452497,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.17945884794839234,
+            -0.12383395129593298
+          ]
+        },
+        "Qwen2.5-3B-Instruct": {
+          "activation_gap_all": 0.30778781653181453,
+          "activation_gap_all_ci": [
+            0.2898796394173352,
+            0.324052689355275
+          ],
+          "gap_diff_vs_tfidf_word": -0.06622405478743709,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.09237052304793682,
+            -0.039133178351040396
+          ],
+          "gap_diff_vs_tfidf_char": 0.01582475895440505,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.011653028392373758,
+            0.04589265674352583
+          ]
+        },
+        "gemma-2-2b-it": {
+          "activation_gap_all": 0.20342872484928287,
+          "activation_gap_all_ci": [
+            0.17925635319608185,
+            0.22277261685726704
+          ],
+          "gap_diff_vs_tfidf_word": -0.17058314646996875,
+          "gap_diff_vs_tfidf_word_ci": [
+            -0.20252539502085043,
+            -0.14038600257885955
+          ],
+          "gap_diff_vs_tfidf_char": -0.08853433272812661,
+          "gap_diff_vs_tfidf_char_ci": [
+            -0.1188078117952724,
+            -0.05874864768497498
+          ]
+        }
+      }
+    }
+  ]
+}

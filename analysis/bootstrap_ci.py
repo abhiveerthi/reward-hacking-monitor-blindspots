@@ -159,17 +159,19 @@ def make_folds(keys_by_style, seed, n_folds=N_FOLDS):
     return folds
 
 
-def out_of_fold_scores(F, Y, folds, n_folds=N_FOLDS):
+def out_of_fold_scores(F, Y, folds, n_folds=N_FOLDS, make_model=probe):
     """Score every target row with the source probe that never saw its fold.
 
     Returns {(source, target): scores aligned to the target's rows}. One probe
     per (source, fold) is reused for all targets, so diagonal and transfer
-    cells come from the same fits (the v2.3 unification).
+    cells come from the same fits (the v2.3 unification). `make_model` returns
+    a fresh unfitted estimator with decision_function; baselines pass their
+    own (e.g. a TF-IDF pipeline, whose vocabulary is then fit per fold too).
     """
     scores = {(s, t): np.full(len(Y[t]), np.nan) for s in STYLES for t in STYLES}
     for s in STYLES:
         for f in range(n_folds):
-            p = probe().fit(F[s][folds[s] != f], Y[s][folds[s] != f])
+            p = make_model().fit(F[s][folds[s] != f], Y[s][folds[s] != f])
             for t in STYLES:
                 te = folds[t] == f
                 scores[(s, t)][te] = p.decision_function(F[t][te])
