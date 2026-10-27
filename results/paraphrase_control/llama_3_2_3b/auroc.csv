@@ -1,0 +1,5 @@
+source,target,original_auc,paraphrased_auc,delta,original_diagonal_pair_cv,paraphrased_in_sample_originals
+verbosity,verbosity,0.9960000000000001,0.9401,-0.05590000000000006,True,True
+verbosity,evaluator_address,0.9619,0.9266,-0.0353,False,False
+evaluator_address,verbosity,0.7837,0.6489,-0.13479999999999992,False,False
+evaluator_address,evaluator_address,1.0,0.9809,-0.019100000000000006,True,True
