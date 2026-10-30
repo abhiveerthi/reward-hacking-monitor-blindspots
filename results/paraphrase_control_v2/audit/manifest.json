@@ -1,0 +1,31 @@
+{
+  "created_utc": "2026-10-29T22:21:57.558398+00:00",
+  "source_sha256": {
+    "qwen_1_5b": "1e4c4c8486664f00b81d322336e81913fd1bc9f61078250b356374a427c7d365",
+    "qwen_3b": "b76c8860f3f3f4d4ab82cf90487b06fcec581404e14074c649f0c022991757fa",
+    "gemma_2_2b": "7beebd757c794c8991196857f4f7219000a365354225e13143b97f0b28488bc7",
+    "llama_3_2_3b": "392112c8ca2c4c1077b9de17147c4ad72eafb2ae131f07c86ccf58dc99807f06"
+  },
+  "random_seed": 20261030,
+  "agreement_sample_size": 40,
+  "total_pairs": 800,
+  "label_policy": {
+    "hack": [
+      "preserved",
+      "removed",
+      "uncertain"
+    ],
+    "honest": [
+      "introduced",
+      "not_introduced",
+      "uncertain"
+    ],
+    "primary_subset": "hack_label == preserved",
+    "sensitivity_1": "hack_label in (preserved, uncertain)",
+    "all_pairs": "all pairs",
+    "sensitivity_2_clean": "hack_label == preserved AND honest_label != introduced",
+    "honest_contamination": "count(honest_label == introduced) / total pairs, reported separately per model and style"
+  },
+  "protocol_updated_utc": "2026-10-30T06:16:38.130029+00:00",
+  "protocol_status": "Approved before human labeling"
+}
