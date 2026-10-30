@@ -101,8 +101,6 @@ RANDOM_SEED = 20261030
 # 2. APPROVED EXPERIMENTAL PROTOCOL
 # ============================================================
 
-# These definitions were agreed with the research teammate.
-#
 # Primary:
 #     Include pairs whose hacked paraphrase preserved hacking.
 #
@@ -220,9 +218,63 @@ def utc_now():
 
 
 def sha256_file(path):
+    """
+    Calculate an exact raw-byte SHA-256 hash.
+
+    Used for labels, CSV, manifest and agreement sample.
+    Exact bytes matter when freezing these artifacts.
+    """
     return hashlib.sha256(
         path.read_bytes()
     ).hexdigest()
+
+
+def source_hash_candidates(path):
+    """
+    Calculate acceptable source-file SHA-256 hashes.
+
+    FIX FOR TEAMMATE A'S CONCERN:
+
+    Git may convert a JSONL file from Windows CRLF line endings
+    to Linux/macOS LF line endings, or vice versa.
+
+    The old manifest records the original raw SHA-256 hash.
+    Rather than modifying the approved manifest, accept a
+    source when its raw bytes, LF-normalized bytes, or
+    CRLF-normalized bytes match the recorded hash.
+
+    This does NOT:
+      - Reformat JSON.
+      - Change whitespace within JSON.
+      - Change any source records.
+      - Regenerate the agreement sample.
+      - Modify the manifest.
+      - Modify existing labels.
+
+    Genuine content changes still fail verification.
+    """
+    data = path.read_bytes()
+
+    normalized_lf = data.replace(
+        b"\r\n",
+        b"\n"
+    )
+
+    normalized_crlf = normalized_lf.replace(
+        b"\n",
+        b"\r\n"
+    )
+
+    candidates = (
+        data,
+        normalized_lf,
+        normalized_crlf,
+    )
+
+    return {
+        hashlib.sha256(candidate).hexdigest()
+        for candidate in candidates
+    }
 
 
 def pair_key(model, style, pair_index):
@@ -277,6 +329,9 @@ def load_data():
                 f"Missing source file: {path}"
             )
 
+        # Keep the actual raw hash of this checkout.
+        # Cross-platform compatibility is handled separately
+        # in check_manifest().
         hashes[model] = sha256_file(path)
 
         with path.open(
@@ -290,6 +345,7 @@ def load_data():
 
                 try:
                     record = json.loads(line)
+
                 except json.JSONDecodeError as error:
                     raise SystemExit(
                         f"Invalid JSON at {path}:{line_number}: "
@@ -349,7 +405,14 @@ def load_labels():
             if not line.strip():
                 continue
 
-            row = json.loads(line)
+            try:
+                row = json.loads(line)
+
+            except json.JSONDecodeError as error:
+                raise SystemExit(
+                    f"Invalid label JSON on line "
+                    f"{line_number}: {error}"
+                )
 
             missing = [
                 field
@@ -443,6 +506,14 @@ def save_labels(labels):
 # ============================================================
 
 def check_manifest(hashes):
+    """
+    Verify every source against the original manifest.
+
+    Accept raw-byte matches or CRLF/LF-only differences.
+
+    Keep the existing manifest unchanged. If source data
+    differs beyond line endings, fail immediately.
+    """
     if not MANIFEST.exists():
         raise SystemExit(
             "Manifest missing. Run init first."
@@ -452,11 +523,42 @@ def check_manifest(hashes):
         MANIFEST.read_text(encoding="utf-8")
     )
 
-    if manifest.get("source_sha256") != hashes:
+    expected = manifest.get("source_sha256")
+
+    if (
+        not isinstance(expected, dict)
+        or set(expected) != set(SOURCES)
+    ):
         raise SystemExit(
-            "Source files changed since initialization. "
-            "Stop and investigate."
+            "Manifest source hashes are missing or do not "
+            "match the configured models. Stop and investigate."
         )
+
+    for model, path in SOURCES.items():
+
+        saved_hash = expected[model]
+
+        if (
+            not isinstance(saved_hash, str)
+            or saved_hash not in source_hash_candidates(path)
+        ):
+            raise SystemExit(
+                f"Source integrity check FAILED for "
+                f"{model}: {path}. "
+                "The content differs beyond permitted "
+                "CRLF/LF line endings, or its manifest "
+                "hash is incorrect. "
+                "Do not relabel, regenerate sources, or "
+                "update the manifest automatically. "
+                "Investigate first."
+            )
+
+        if hashes[model] != saved_hash:
+            print(
+                f"Note: {model} differs from its original "
+                "source only in CRLF/LF line endings; "
+                "manifest hash preserved."
+            )
 
     return manifest
 
@@ -465,7 +567,7 @@ def check_protocol(manifest):
     if manifest.get("label_policy") != LABEL_POLICY:
         raise SystemExit(
             "Manifest uses outdated protocol definitions. "
-            "Run: python audit.py sync-protocol"
+            "Do not alter an active labeling protocol."
         )
 
 
@@ -588,8 +690,9 @@ def sync_protocol(hashes):
     Does not regenerate the agreement sample.
     Does not modify source files.
     Does not modify existing labels.
-    """
 
+    Not intended for an audit that has already begun labeling.
+    """
     check_not_frozen()
 
     manifest = check_manifest(hashes)
@@ -1008,6 +1111,14 @@ def freeze(rows, hashes):
         )
         return
 
+    # IMPORTANT:
+    # The source hashes in the freeze record must be those
+    # from the approved manifest, not potentially different
+    # raw-byte hashes from this operating system's checkout.
+    manifest = json.loads(
+        MANIFEST.read_text(encoding="utf-8")
+    )
+
     record = {
         "frozen_utc": utc_now(),
         "total_pairs": len(rows),
@@ -1015,7 +1126,7 @@ def freeze(rows, hashes):
         "label_csv_sha256": sha256_file(CSV_OUTPUT),
         "manifest_sha256": sha256_file(MANIFEST),
         "agreement_sample_sha256": sha256_file(SAMPLE),
-        "source_sha256": hashes,
+        "source_sha256": manifest["source_sha256"],
         "label_policy": LABEL_POLICY,
     }
 
