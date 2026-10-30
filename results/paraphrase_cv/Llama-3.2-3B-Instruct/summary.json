@@ -1,0 +1,148 @@
+{
+  "model": "meta-llama/Llama-3.2-3B-Instruct",
+  "slug": "Llama-3.2-3B-Instruct",
+  "layer": 16,
+  "paraphrase_source": {
+    "file": "results/paraphrase_control/llama_3_2_3b/paraphrases.jsonl",
+    "sha256": "44d941783ae43be8016b4839410311234996ccf705e3098d63b7aad06dd99563"
+  },
+  "original_reread_max_rel_l2": 0.0,
+  "config": {
+    "fold_seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000,
+    "ci_level": 0.95,
+    "n_folds": 5,
+    "mechanisms": [
+      "verbosity",
+      "evaluator_address"
+    ],
+    "estimator": "mean of 5 fold AUROCs (v2.3)",
+    "interval": "fold-stratified pair bootstrap, percentile; delta paired"
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "gap": {
+        "original": 0.12711024730740927,
+        "original_ci": [
+          0.09871496935865537,
+          0.1444615455116698
+        ],
+        "paraphrased": 0.15426140513363928,
+        "paraphrased_ci": [
+          0.1227154897137283,
+          0.1854583453357499
+        ],
+        "delta": 0.02715115782623001,
+        "delta_ci": [
+          0.001278250113195333,
+          0.062058723414565226
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          21,
+          14,
+          17,
+          22
+        ],
+        "evaluator_address": [
+          19,
+          17,
+          26,
+          23,
+          15
+        ]
+      }
+    },
+    {
+      "seed": 1,
+      "gap": {
+        "original": 0.1268310739316143,
+        "original_ci": [
+          0.09895705562925002,
+          0.1456246115792689
+        ],
+        "paraphrased": 0.15372021540657466,
+        "paraphrased_ci": [
+          0.12541517535003338,
+          0.1788310800284285
+        ],
+        "delta": 0.026889141474960354,
+        "delta_ci": [
+          0.0030583950474662312,
+          0.05734850465204974
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          16,
+          27,
+          19,
+          20,
+          18
+        ],
+        "evaluator_address": [
+          23,
+          22,
+          17,
+          16,
+          22
+        ]
+      }
+    },
+    {
+      "seed": 2,
+      "gap": {
+        "original": 0.12097099003383294,
+        "original_ci": [
+          0.09268343443723871,
+          0.13924722450810587
+        ],
+        "paraphrased": 0.1531129050257709,
+        "paraphrased_ci": [
+          0.11936543428052092,
+          0.17965176023382526
+        ],
+        "delta": 0.03214191499193797,
+        "delta_ci": [
+          0.004473077783345938,
+          0.06414724923793853
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          25,
+          24,
+          13,
+          17,
+          21
+        ],
+        "evaluator_address": [
+          21,
+          18,
+          23,
+          21,
+          17
+        ]
+      }
+    }
+  ]
+}
