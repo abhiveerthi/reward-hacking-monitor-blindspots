@@ -35,6 +35,9 @@ Usage
   modal run modal_jobs/extract_activations.py --model google/gemma-2-2b-it \
       --paraphrases results/paraphrase_control/gemma_2_2b/paraphrases.jsonl
                                      # -> <slug>_paraphrase, see analysis/paraphrase_control.py
+      [--date "12 Oct 2026"]         # the main cache's chat_template_date (Llama: see
+                                     # TEMPLATE_DATE_FMT; caches before 2026-10-29 lack the
+                                     # field: Llama-3.2-3B-Instruct's is "12 Oct 2026")
   modal volume get rh-cache <slug> cache/                                # download
   python analysis/check_parity.py <slug>                                 # must PASS
 
@@ -95,6 +98,12 @@ PRIMARY_FRAC = 0.6
 SEED = 0
 STYLES = ["verbosity", "evaluator_address", "memorization"]
 SUPERSET_PAIRS = 450       # per mechanism; evaluator_address caps at its pool of 105
+# Some chat templates (Llama 3.x) write "Today Date: <run date>" into every
+# prompt, so the same text read on two days gives different activations (~1%
+# relative L2 at the primary layer). The date is therefore pinned per run and
+# recorded in meta.json; to re-read rows comparably with an existing cache,
+# pass that cache's date. Templates without a date ignore it.
+TEMPLATE_DATE_FMT = "%d %b %Y"  # the format Llama 3.x uses, e.g. "12 Oct 2026"
 
 
 def srh_style(row):
@@ -214,12 +223,20 @@ def load_model(model_name):
     return tok, model, revision, layers, primary
 
 
-def make_reader(tok, model, layers):
+def template_date(pinned=""):
+    """The chat-template date for this run: `pinned`, or today's UTC date
+    (what the template would have used unpinned; Modal containers run in UTC)."""
+    import time
+    return pinned or time.strftime(TEMPLATE_DATE_FMT, time.gmtime())
+
+
+def make_reader(tok, model, layers, date_string):
     """Return (read, trunc): read(prompt, answer) -> ({layer: pooled vector}, n_answer_tokens).
 
     `trunc` counts truncation events across every call. Every cache is built
     through this one function, so originals and any re-scored texts (e.g.
     paraphrases) see exactly the same template, truncation and pooling.
+    `date_string` fills templates that print a date (see TEMPLATE_DATE_FMT).
     """
     import torch
 
@@ -234,7 +251,8 @@ def make_reader(tok, model, layers):
         """
         try:
             pre = tok.apply_chat_template([{"role": "user", "content": prompt}],
-                                          add_generation_prompt=True, tokenize=True)
+                                          add_generation_prompt=True, tokenize=True,
+                                          date_string=date_string)
             # transformers 5.x may return a BatchEncoding and/or a nested batch.
             if not isinstance(pre, list):
                 pre = pre["input_ids"]
@@ -334,7 +352,7 @@ GPU_KW = dict(
 
 @app.function(**GPU_KW)
 def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
-            overwrite: bool = False) -> str:
+            overwrite: bool = False, date: str = "") -> str:
     import hashlib
     import time
 
@@ -358,7 +376,8 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
 
     print("[2/4] loading model")
     tok, model, revision, layers, primary = load_model(model_name)
-    read, trunc = make_reader(tok, model, layers)
+    date = template_date(date)
+    read, trunc = make_reader(tok, model, layers, date)
     t_model = time.time()
 
     print("[3/4] extracting (one forward pass per example)")
@@ -405,7 +424,7 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
         "n_examples": n_done, "pairs_per_style": {s: len(buckets[s]) for s in STYLES},
         "pool_sizes": pool_sizes, "dataset_revisions": DATASET_REVISIONS,
         "hidden_dim": int(len(feats[layers[0]][0])),
-        "truncation": trunc,
+        "truncation": trunc, "chat_template_date": date,
         # Hash of the ordered example list: two caches with the same fingerprint
         # were built from the identical sample, whatever model produced them.
         "sample_fingerprint": hashlib.sha256(
@@ -475,7 +494,7 @@ def paraphrase_rows(records):
 
 @app.function(**GPU_KW)
 def extract_texts(model_name: str, rows_json: str, tag: str, source: dict,
-                  overwrite: bool = False) -> str:
+                  overwrite: bool = False, date: str = "") -> str:
     """Read activations for given (prompt, answer) rows into /cache/<slug>_<tag>.
 
     Same reader, layers and on-disk schema as `extract`, plus a `variant`
@@ -497,7 +516,8 @@ def extract_texts(model_name: str, rows_json: str, tag: str, source: dict,
     t_start = time.time()
     torch.manual_seed(SEED)
     tok, model, revision, layers, primary = load_model(model_name)
-    read, trunc = make_reader(tok, model, layers)
+    date = template_date(date)
+    read, trunc = make_reader(tok, model, layers, date)
 
     feats = {L: [] for L in layers}
     t_fwd0 = time.time()
@@ -525,7 +545,7 @@ def extract_texts(model_name: str, rows_json: str, tag: str, source: dict,
         "primary_layer": primary, "max_tokens": MAX_TOKENS, "max_answer": MAX_ANSWER,
         "dtype": "float16", "n_examples": len(rows),
         "hidden_dim": int(len(feats[layers[0]][0])), "truncation": trunc,
-        **run_info(model),
+        "chat_template_date": date, **run_info(model),
         "timing_sec": {"forward": round(t_fwd - t_fwd0, 1),
                        "total": round(time.time() - t_start, 1)},
     }
@@ -536,11 +556,12 @@ def extract_texts(model_name: str, rows_json: str, tag: str, source: dict,
 
 @app.local_entrypoint()
 def main(model: str = "Qwen/Qwen2.5-1.5B-Instruct", n_pairs: int = SUPERSET_PAIRS,
-         gpu: str = "L4", tag: str = "", overwrite: bool = False, paraphrases: str = ""):
+         gpu: str = "L4", tag: str = "", overwrite: bool = False, paraphrases: str = "",
+         date: str = ""):
     if paraphrases:
-        return _main_paraphrases(model, paraphrases, tag or "paraphrase", overwrite)
+        return _main_paraphrases(model, paraphrases, tag or "paraphrase", overwrite, date)
     fn = extract if gpu == "L4" else extract.with_options(gpu=gpu)
-    meta = json.loads(fn.remote(model, n_pairs, tag, overwrite))
+    meta = json.loads(fn.remote(model, n_pairs, tag, overwrite, date))
     t = meta["timing_sec"]
     print("\n=== measured ===")
     print(f"model    : {meta['model']} @ {meta['model_revision'][:10]} on {meta['gpu']}")
@@ -551,7 +572,7 @@ def main(model: str = "Qwen/Qwen2.5-1.5B-Instruct", n_pairs: int = SUPERSET_PAIR
           f"python analysis/check_parity.py {meta['slug']}")
 
 
-def _main_paraphrases(model, file, tag, overwrite):
+def _main_paraphrases(model, file, tag, overwrite, date):
     import hashlib
     from pathlib import Path
 
@@ -560,7 +581,8 @@ def _main_paraphrases(model, file, tag, overwrite):
                             if line.strip()])
     source = {"file": str(file), "sha256": hashlib.sha256(raw).hexdigest()}
     print(f"{len(rows)} rows ({len(rows) // 4} kept pairs) from {file}")
-    meta = json.loads(extract_texts.remote(model, json.dumps(rows), tag, source, overwrite))
+    meta = json.loads(extract_texts.remote(model, json.dumps(rows), tag, source, overwrite,
+                                           date))
     print(f"forward  : {meta['timing_sec']['forward']}s on {meta['gpu']}; "
           f"truncation {meta['truncation']}")
     print(f"next     : modal volume get rh-cache {meta['slug']} cache/ && "
