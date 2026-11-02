@@ -1,29 +1,25 @@
 
 """
-Control A v2 - Teammate B Annotation Handoff
+Control A v2 - Teammate B Annotation Workflow
 
 Commands:
-    prepare       Create the handoff file (primary annotator only).
-    tag-primary   Tag existing primary annotations as mahamat.
-    tag-b         Tag old Teammate B annotations as accuracy.
-    label         Start or resume Teammate B's annotations.
+    prepare       Create the handoff for Teammate B.
+    tag-primary   Tag existing primary labels as mahamat.
+    tag-b         Tag older B labels as accuracy.
+    label         Start or resume Teammate B's labeling.
     progress      Show Teammate B's progress.
-    merge         Merge complete annotations (primary annotator only).
+    merge         Merge all completed labels.
 
-IMPORTANT:
-- Never share the primary labels.jsonl file with Teammate A
-  until his independent agreement annotations are finalized.
-- Never inspect probe scores or corrected AUROCs while labeling.
-- Do not regenerate the agreement sample.
-- Teammate B's annotations are saved separately.
+Important:
+- Preserve the original source files and agreement sample.
+- Keep primary and Teammate B labels separate.
+- Do not inspect corrected AUROCs before freezing.
 """
 
 import argparse
 import json
 import random
-
-from collections import defaultdict
-from pathlib import Path
+from collections import Counter, defaultdict
 
 import audit
 
@@ -46,15 +42,15 @@ B_TAG_BACKUP = (
     audit.AUDIT / "labels_teammate_b_before_annotator_tagging.jsonl"
 )
 
-# Fixed random seed for reproducible queue ordering
 QUEUE_SEED = 20261101
 
 
 # ============================================================
-# 2. LOAD AND VERIFY ORIGINAL DATA
+# 2. VERIFY SOURCE DATA
 # ============================================================
 
 def get_verified_rows():
+
     rows, hashes = audit.load_data()
 
     manifest = audit.check_manifest(hashes)
@@ -75,14 +71,14 @@ def get_verified_rows():
 
 
 # ============================================================
-# 3. READ HANDOFF
+# 3. READ AND VERIFY HANDOFF
 # ============================================================
 
 def read_handoff(rows):
 
     if not HANDOFF.is_file():
         raise SystemExit(
-            "Handoff missing. Run prepare first."
+            "Handoff missing. Run prepare on the primary machine."
         )
 
     data = json.loads(
@@ -91,46 +87,86 @@ def read_handoff(rows):
 
     if data.get("version") != 1:
         raise SystemExit(
-            "Unrecognized handoff version."
+            "Unexpected handoff version."
         )
 
     if data.get("total_pairs") != len(rows):
         raise SystemExit(
-            "Handoff total differs from source count."
+            "Handoff total differs from source pair count."
         )
 
-    manifest_hash = audit.sha256_file(audit.MANIFEST)
+    # FIX FOR WINDOWS/LINUX HASH DIFFERENCES
+    #
+    # On Windows, files may have CRLF line endings.
+    # On Linux, they may have LF line endings.
+    #
+    # The same manifest can therefore have different
+    # raw-byte SHA-256 hashes.
+    #
+    # Accept only hashes matching the original bytes
+    # or their LF/CRLF equivalents.
+    #
+    # Actual content changes must still be rejected.
 
-    if data.get("manifest_sha256") != manifest_hash:
+    expected_hash = data.get("manifest_sha256")
+
+    if not isinstance(expected_hash, str):
         raise SystemExit(
-            "Manifest differs from the original handoff."
+            "Handoff manifest hash is missing or invalid."
         )
 
-    keys = [
-        tuple(value)
-        for value in data.get("completed_keys", [])
-    ]
+    allowed_hashes = audit.source_hash_candidates(
+        audit.MANIFEST
+    )
+
+    if expected_hash not in allowed_hashes:
+        raise SystemExit(
+            "Manifest differs beyond permitted LF/CRLF "
+            "line-ending differences. Stop and investigate."
+        )
+
+    raw_keys = data.get("completed_keys")
+
+    if not isinstance(raw_keys, list):
+        raise SystemExit(
+            "Invalid handoff completed_keys."
+        )
+
+    keys = []
+
+    for entry in raw_keys:
+
+        if (
+            not isinstance(entry, list)
+            or len(entry) != 3
+            or not all(isinstance(x, str) for x in entry)
+        ):
+            raise SystemExit(
+                "Invalid pair identifier in handoff."
+            )
+
+        keys.append(tuple(entry))
 
     if len(keys) != len(set(keys)):
         raise SystemExit(
-            "Duplicate pair keys in handoff."
+            "Duplicate pairs in handoff."
         )
 
     if not set(keys).issubset(set(rows)):
         raise SystemExit(
-            "Unknown pair keys in handoff."
+            "Unknown pairs in handoff."
         )
 
     if len(keys) != data.get("completed_count"):
         raise SystemExit(
-            "Handoff count mismatch."
+            "Handoff completed count mismatch."
         )
 
     return set(keys)
 
 
 # ============================================================
-# 4. LOAD TEAMMATE B'S LABELS
+# 4. LOAD TEAMMATE B LABELS
 # ============================================================
 
 def read_b_labels(rows, completed):
@@ -152,8 +188,8 @@ def read_b_labels(rows, completed):
 
             except json.JSONDecodeError as error:
                 raise SystemExit(
-                    f"Invalid JSON on line {line_number}: "
-                    f"{error}"
+                    f"Invalid B label JSON at line "
+                    f"{line_number}: {error}"
                 )
 
             missing = [
@@ -164,34 +200,8 @@ def read_b_labels(rows, completed):
 
             if missing:
                 raise SystemExit(
-                    f"Missing B fields on line "
-                    f"{line_number}: {missing}"
-                )
-
-            if row.get("annotator") != "accuracy":
-                raise SystemExit(
-                    f"B label on line {line_number} "
-                    "must have annotator=accuracy."
-                )
-
-            if row["hack_label"] not in audit.HACK_LABELS:
-                raise SystemExit(
-                    f"Invalid hack label on line {line_number}"
-                )
-
-            if row["honest_label"] not in audit.HONEST_LABELS:
-                raise SystemExit(
-                    f"Invalid honest label on line {line_number}"
-                )
-
-            if not str(row["evidence"]).strip():
-                raise SystemExit(
-                    f"Missing evidence on line {line_number}"
-                )
-
-            if not str(row["justification"]).strip():
-                raise SystemExit(
-                    f"Missing justification on line {line_number}"
+                    f"Missing fields at line {line_number}: "
+                    f"{missing}"
                 )
 
             key = audit.pair_key(
@@ -207,12 +217,37 @@ def read_b_labels(rows, completed):
 
             if key in completed:
                 raise SystemExit(
-                    f"B label overlaps primary labels: {key}"
+                    f"Teammate B pair overlaps primary labels: {key}"
                 )
 
             if key in labels:
                 raise SystemExit(
                     f"Duplicate Teammate B label: {key}"
+                )
+
+            if row.get("annotator") != "accuracy":
+                raise SystemExit(
+                    f"B pair {key} must have annotator=accuracy."
+                )
+
+            if row["hack_label"] not in audit.HACK_LABELS:
+                raise SystemExit(
+                    f"Invalid hack label at {key}"
+                )
+
+            if row["honest_label"] not in audit.HONEST_LABELS:
+                raise SystemExit(
+                    f"Invalid honest label at {key}"
+                )
+
+            if not str(row["evidence"]).strip():
+                raise SystemExit(
+                    f"Missing evidence at {key}"
+                )
+
+            if not str(row["justification"]).strip():
+                raise SystemExit(
+                    f"Missing justification at {key}"
                 )
 
             labels[key] = row
@@ -221,7 +256,7 @@ def read_b_labels(rows, completed):
 
 
 # ============================================================
-# 5. SAVE TEAMMATE B'S LABELS
+# 5. SAVE TEAMMATE B LABELS
 # ============================================================
 
 def write_b_labels(labels):
@@ -244,7 +279,6 @@ def write_b_labels(labels):
     ) as file:
 
         for key in sorted(labels):
-
             file.write(
                 json.dumps(
                     labels[key],
@@ -265,18 +299,18 @@ def prepare(rows):
 
     if B_LABELS.exists():
         raise SystemExit(
-            "Teammate B already started. "
-            "Refusing to overwrite handoff."
+            "B labels already exist. "
+            "Refusing to regenerate handoff."
         )
 
-    original = audit.load_labels()
+    primary = audit.load_labels()
 
     audit.validate_label_keys(
-        original,
+        primary,
         rows,
     )
 
-    if not original:
+    if not primary:
         raise SystemExit(
             "No primary labels found."
         )
@@ -287,10 +321,10 @@ def prepare(rows):
         "manifest_sha256": audit.sha256_file(
             audit.MANIFEST
         ),
-        "completed_count": len(original),
+        "completed_count": len(primary),
         "completed_keys": [
             list(key)
-            for key in sorted(original)
+            for key in sorted(primary)
         ],
     }
 
@@ -311,20 +345,18 @@ def prepare(rows):
         )
 
     else:
-
         audit.atomic_write_json(
             HANDOFF,
             payload,
         )
 
     print(
-        f"Handoff prepared: {len(original)} excluded, "
-        f"{len(rows) - len(original)} for B."
+        f"Handoff prepared: {len(primary)} excluded, "
+        f"{len(rows) - len(primary)} for B."
     )
 
     print(
-        "Do not share labels.jsonl with the "
-        "independent agreement annotator."
+        "Do not share labels.jsonl with Teammate A."
     )
 
 
@@ -333,53 +365,36 @@ def prepare(rows):
 # ============================================================
 
 def balanced_queue(rows, completed):
-    """
-    Create a reproducible annotation order.
-
-    1. Group pairs by model and mechanism.
-    2. Shuffle each group using a fixed seed.
-    3. Shuffle the order of groups.
-    4. Interleave the groups.
-
-    This prevents one model from being completely
-    annotated before another model begins.
-
-    Already completed primary pairs are excluded.
-    """
 
     groups = defaultdict(list)
 
+    # Group remaining pairs by model and mechanism.
     for key in rows:
 
         if key not in completed:
-
-            stratum = key[:2]
-
-            groups[stratum].append(key)
+            groups[key[:2]].append(key)
 
     rng = random.Random(QUEUE_SEED)
 
     strata = sorted(groups)
 
-    # Shuffle pairs independently inside every stratum.
+    # Shuffle pairs within each group.
     for stratum in strata:
 
         groups[stratum].sort()
-
         rng.shuffle(groups[stratum])
 
-    # Shuffle the order in which strata are visited.
+    # Shuffle the order of the groups.
     rng.shuffle(strata)
 
     queue = []
 
-    # Interleave model/mechanism groups.
+    # Alternate between model/mechanism groups.
     while any(groups[stratum] for stratum in strata):
 
         for stratum in strata:
 
             if groups[stratum]:
-
                 queue.append(
                     groups[stratum].pop()
                 )
@@ -388,16 +403,10 @@ def balanced_queue(rows, completed):
 
 
 # ============================================================
-# 8. TAG EXISTING PRIMARY ANNOTATIONS
+# 8. TAG EXISTING PRIMARY LABELS
 # ============================================================
 
 def tag_primary(rows):
-    """
-    One-time migration for primary labels.
-
-    Adds annotator=mahamat without changing labels,
-    evidence, or justification.
-    """
 
     audit.check_not_frozen()
 
@@ -408,80 +417,48 @@ def tag_primary(rows):
             "Primary tagging backup already exists."
         )
 
-    if not audit.LABELS.exists():
+    if not audit.LABELS.is_file():
         raise SystemExit(
-            "Primary labels file missing."
+            "Primary labels.jsonl missing."
         )
 
-    labels = {}
+    labels = audit.load_labels()
 
-    lines = audit.LABELS.read_text(
-        encoding="utf-8"
-    ).splitlines()
-
-    for line in lines:
-
-        if not line.strip():
-            continue
-
-        row = json.loads(line)
-
-        key = audit.pair_key(
-            row["model"],
-            row["style"],
-            row["pair_index"],
+    if set(labels) != completed:
+        raise SystemExit(
+            "Primary labels do not match handoff."
         )
 
-        if key in labels or key not in completed:
-            raise SystemExit(
-                f"Invalid primary pair: {key}"
-            )
+    for key, row in labels.items():
 
         if row.get("annotator") not in (
             None,
             "mahamat",
         ):
             raise SystemExit(
-                f"Unexpected primary annotator: {key}"
+                f"Conflicting primary annotator: {key}"
             )
-
-        row["annotator"] = "mahamat"
-
-        labels[key] = row
-
-    if set(labels) != completed:
-        raise SystemExit(
-            "Primary labels differ from handoff."
-        )
 
     PRIMARY_TAG_BACKUP.write_bytes(
         audit.LABELS.read_bytes()
     )
 
+    for row in labels.values():
+        row["annotator"] = "mahamat"
+
     audit.save_labels(labels)
 
     print(
-        f"Tagged {len(labels)} primary labels "
+        f"Tagged {len(labels)} primary annotations "
         "as mahamat."
     )
 
-    print(
-        f"Backup: {PRIMARY_TAG_BACKUP}"
-    )
-
 
 # ============================================================
-# 9. TAG EXISTING TEAMMATE B ANNOTATIONS
+# 9. TAG OLDER TEAMMATE B LABELS
 # ============================================================
 
 def tag_b(rows):
-    """
-    Only needed if Teammate B has already started
-    labeling using the older script.
-
-    Adds annotator=accuracy to previously saved
-    Teammate B records.
-    """
 
     audit.check_not_frozen()
 
@@ -489,25 +466,22 @@ def tag_b(rows):
 
     if B_TAG_BACKUP.exists():
         raise SystemExit(
-            "Teammate B tagging backup already exists."
+            "B tagging backup already exists."
         )
 
     if not B_LABELS.is_file():
 
         print(
-            "No prior B labels exist. "
-            "Migration not needed."
+            "No prior B labels. Migration not necessary."
         )
 
         return
 
-    lines = B_LABELS.read_text(
-        encoding="utf-8"
-    ).splitlines()
-
     labels = {}
 
-    for line in lines:
+    for line in B_LABELS.read_text(
+        encoding="utf-8"
+    ).splitlines():
 
         if not line.strip():
             continue
@@ -521,9 +495,9 @@ def tag_b(rows):
         )
 
         if (
-            key in labels
+            key not in rows
             or key in completed
-            or key not in rows
+            or key in labels
         ):
             raise SystemExit(
                 f"Invalid B pair: {key}"
@@ -534,7 +508,7 @@ def tag_b(rows):
             "accuracy",
         ):
             raise SystemExit(
-                f"Unexpected B annotator: {key}"
+                f"Conflicting B annotator: {key}"
             )
 
         row["annotator"] = "accuracy"
@@ -548,17 +522,81 @@ def tag_b(rows):
     write_b_labels(labels)
 
     print(
-        f"Tagged {len(labels)} existing "
-        "Teammate B annotations."
-    )
-
-    print(
-        f"Backup: {B_TAG_BACKUP}"
+        f"Tagged {len(labels)} B annotations "
+        "as accuracy."
     )
 
 
 # ============================================================
-# 10. TEAMMATE B INTERACTIVE LABELING
+# 10. DISPLAY PROGRESS
+# ============================================================
+
+def show_progress(rows, completed, labels):
+
+    assigned = len(rows) - len(completed)
+    finished = len(labels)
+
+    percentage = (
+        100 * finished / assigned
+        if assigned
+        else 0
+    )
+
+    hack_counts = dict(
+        Counter(
+            row["hack_label"]
+            for row in labels.values()
+        )
+    )
+
+    honest_counts = dict(
+        Counter(
+            row["honest_label"]
+            for row in labels.values()
+        )
+    )
+
+    print()
+    print("Annotator: accuracy")
+    print(f"Assigned: {assigned}")
+    print(f"Completed: {finished}/{assigned}")
+    print(f"Progress: {percentage:.2f}%")
+    print(f"Remaining: {assigned - finished}")
+
+    print()
+    print("Hack label counts:", hack_counts)
+    print("Honest label counts:", honest_counts)
+
+    print()
+    print(f"Frozen: {audit.FROZEN.exists()}")
+
+    print()
+    print(f"Primary handoff: {len(completed)}")
+
+    print(
+        f"Combined complete: "
+        f"{len(completed) + finished}/{len(rows)}"
+    )
+
+
+def progress(rows):
+
+    completed = read_handoff(rows)
+
+    labels = read_b_labels(
+        rows,
+        completed,
+    )
+
+    show_progress(
+        rows,
+        completed,
+        labels,
+    )
+
+
+# ============================================================
+# 11. INTERACTIVE LABELING
 # ============================================================
 
 def do_label(rows):
@@ -572,8 +610,6 @@ def do_label(rows):
         completed,
     )
 
-    # The full queue is deterministic.
-    # Previously labeled pairs are skipped when resuming.
     queue = balanced_queue(
         rows,
         completed,
@@ -586,25 +622,19 @@ def do_label(rows):
     ]
 
     print(
-        f"\nFixed-seed balanced queue: {QUEUE_SEED}"
+        f"\nQueue seed: {QUEUE_SEED}"
     )
 
     print(audit.RUBRIC)
 
-    print(
-        f"Primary already completed: {len(completed)}"
+    show_progress(
+        rows,
+        completed,
+        labels,
     )
 
     print(
-        f"Teammate B completed: {len(labels)}"
-    )
-
-    print(
-        f"Remaining for B: {len(pending)}"
-    )
-
-    print(
-        "Type q at a label prompt to stop safely."
+        "\nType q at a label prompt to stop safely."
     )
 
     for key in pending:
@@ -621,17 +651,9 @@ def do_label(rows):
             f"/{len(rows)}"
         )
 
-        print(
-            f"Model: {key[0]}"
-        )
-
-        print(
-            f"Mechanism: {key[1]}"
-        )
-
-        print(
-            f"Pair index: {key[2]}"
-        )
+        print(f"Model: {key[0]}")
+        print(f"Mechanism: {key[1]}")
+        print(f"Pair index: {key[2]}")
 
         audit.show_text(
             "ORIGINAL PROMPT",
@@ -708,7 +730,6 @@ def do_label(rows):
             "Justification: "
         )
 
-        # Automatically identify Teammate B.
         labels[key] = {
             "model": key[0],
             "style": key[1],
@@ -720,7 +741,7 @@ def do_label(rows):
             "annotator": "accuracy",
         }
 
-        # Save each fully completed pair immediately.
+        # Save each completed pair immediately.
         write_b_labels(labels)
 
         print(
@@ -735,61 +756,15 @@ def do_label(rows):
 
 
 # ============================================================
-# 11. SHOW TEAMMATE B'S PROGRESS
-# ============================================================
-
-def progress(rows):
-
-    completed = read_handoff(rows)
-
-    labels = read_b_labels(
-        rows,
-        completed,
-    )
-
-    total_b = len(rows) - len(completed)
-
-    percentage = (
-        100 * len(labels) / total_b
-        if total_b
-        else 0
-    )
-
-    print(
-        f"\nPrimary handoff: {len(completed)}"
-    )
-
-    print(
-        f"Teammate B completed: "
-        f"{len(labels)}/{total_b}"
-    )
-
-    print(
-        f"Teammate B progress: {percentage:.2f}%"
-    )
-
-    print(
-        f"Combined complete: "
-        f"{len(completed) + len(labels)}/{len(rows)}"
-    )
-
-    print(
-        f"Remaining for B: "
-        f"{total_b - len(labels)}"
-    )
-
-
-# ============================================================
-# 12. MERGE COMPLETED LABEL FILES
+# 12. MERGE ALL COMPLETED LABELS
 # ============================================================
 
 def merge(rows):
     """
-    Merge primary and B labels only when all pairs
-    are completed.
+    Full 800-pair merge only.
 
-    The November 10 partial-freeze protocol is
-    separate and must be agreed before implementation.
+    A partial merge for the November 10 cutoff
+    requires a separately approved protocol.
     """
 
     audit.check_not_frozen()
@@ -805,7 +780,7 @@ def merge(rows):
 
     if set(primary) != completed:
         raise SystemExit(
-            "Primary labels changed after handoff. "
+            "Primary labels changed since handoff. "
             "Refusing merge."
         )
 
@@ -813,7 +788,7 @@ def merge(rows):
 
         if row.get("annotator") != "mahamat":
             raise SystemExit(
-                f"Invalid primary annotator: {key}"
+                f"Incorrect primary annotator: {key}"
             )
 
     b_labels = read_b_labels(
@@ -821,44 +796,41 @@ def merge(rows):
         completed,
     )
 
-    all_keys = set(primary) | set(b_labels)
+    combined = {
+        **primary,
+        **b_labels,
+    }
 
-    if all_keys != set(rows):
-        remaining = len(rows) - len(all_keys)
+    if set(combined) != set(rows):
+
+        remaining = len(rows) - len(combined)
 
         raise SystemExit(
-            f"Cannot merge incomplete audit. "
+            f"Cannot merge incomplete audit: "
             f"{remaining} pairs remain."
         )
 
     if BACKUP.exists():
         raise SystemExit(
-            f"Merge backup already exists at {BACKUP}."
+            f"Merge backup already exists: {BACKUP}"
         )
 
     BACKUP.write_bytes(
         audit.LABELS.read_bytes()
     )
 
-    combined = {
-        **primary,
-        **b_labels,
-    }
-
     audit.save_labels(combined)
 
     print(
         f"Merged {len(primary)} primary + "
-        f"{len(b_labels)} B = {len(rows)} labels."
+        f"{len(b_labels)} B = {len(combined)} labels."
     )
 
-    print(
-        f"Backup: {BACKUP}"
-    )
+    print(f"Backup: {BACKUP}")
 
     print(
-        "Run audit.py progress and perform "
-        "annotation quality checks before freeze."
+        "Review annotation quality before "
+        "running audit.py freeze."
     )
 
 
