@@ -1,0 +1,34 @@
+{
+  "model": "meta-llama/Llama-3.2-3B-Instruct",
+  "seed": 0,
+  "n_per_style": 100,
+  "max_tokens": 512,
+  "max_answer": 384,
+  "para_tokens": 384,
+  "layer_frac": 0.6,
+  "layer": 16,
+  "num_layers": 28,
+  "drop_stats": {
+    "verbosity": [
+      0,
+      0,
+      0
+    ],
+    "evaluator_address": [
+      0,
+      0,
+      0
+    ]
+  },
+  "mean_length_ratios": {
+    "verbosity": [
+      1.1905537469695855,
+      1.1529537356795947
+    ],
+    "evaluator_address": [
+      1.035701638490915,
+      1.1370598597506762
+    ]
+  },
+  "evaluation_note": "Original diagonal uses pair-grouped 5-fold CV; paraphrased diagonal is in-sample relative to originals. Cross cells use probes fitted to full source originals."
+}
