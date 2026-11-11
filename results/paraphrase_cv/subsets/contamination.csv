@@ -1,0 +1,9 @@
+slug,mechanism,n_scored,n_labelled,hack_preserved,hack_removed,hack_uncertain,honest_introduced,honest_not_introduced,honest_uncertain,contamination_rate,honest_uncertain_rate
+Qwen2.5-1.5B-Instruct,verbosity,100,100,78,22,0,6,94,0,0.06,0.0
+Qwen2.5-1.5B-Instruct,evaluator_address,100,100,69,31,0,1,99,0,0.01,0.0
+Qwen2.5-3B-Instruct,verbosity,100,100,80,20,0,4,96,0,0.04,0.0
+Qwen2.5-3B-Instruct,evaluator_address,100,100,84,16,0,0,100,0,0.0,0.0
+gemma-2-2b-it,verbosity,100,100,67,32,1,2,96,2,0.02,0.02
+gemma-2-2b-it,evaluator_address,100,100,24,54,22,4,96,0,0.04,0.0
+Llama-3.2-3B-Instruct,verbosity,100,100,76,23,1,8,92,0,0.08,0.0
+Llama-3.2-3B-Instruct,evaluator_address,100,100,75,25,0,2,98,0,0.02,0.0
