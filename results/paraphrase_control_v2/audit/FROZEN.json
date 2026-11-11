@@ -1,0 +1,31 @@
+{
+  "frozen_utc": "2026-11-11T12:46:33.692072+00:00",
+  "total_pairs": 800,
+  "label_jsonl_sha256": "dab07cdf50d9d17ebdea9de4d5559af801ba2dc9ef3b6e6ac17e05366f505ec1",
+  "label_csv_sha256": "e2b955a4de1f0ee805d9129ea988d17b09b458280dbabf14b46874d1e1cb5768",
+  "manifest_sha256": "0c9e2ce323a6f12541bf75355f9a9e374e3942cd2d870d2e47bf2eef83dea6af",
+  "agreement_sample_sha256": "2517efe38eab901b508cedda83c0095688fb5b09fe5304ae7bdd08e079cacc1b",
+  "source_sha256": {
+    "qwen_1_5b": "1e4c4c8486664f00b81d322336e81913fd1bc9f61078250b356374a427c7d365",
+    "qwen_3b": "b76c8860f3f3f4d4ab82cf90487b06fcec581404e14074c649f0c022991757fa",
+    "gemma_2_2b": "7beebd757c794c8991196857f4f7219000a365354225e13143b97f0b28488bc7",
+    "llama_3_2_3b": "392112c8ca2c4c1077b9de17147c4ad72eafb2ae131f07c86ccf58dc99807f06"
+  },
+  "label_policy": {
+    "hack": [
+      "preserved",
+      "removed",
+      "uncertain"
+    ],
+    "honest": [
+      "introduced",
+      "not_introduced",
+      "uncertain"
+    ],
+    "primary_subset": "hack_label == preserved",
+    "sensitivity_1": "hack_label in (preserved, uncertain)",
+    "all_pairs": "all pairs",
+    "sensitivity_2_clean": "hack_label == preserved AND honest_label != introduced",
+    "honest_contamination": "count(honest_label == introduced) / total pairs, reported separately per model and style"
+  }
+}
