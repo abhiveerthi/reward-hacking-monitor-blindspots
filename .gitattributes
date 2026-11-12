@@ -1,0 +1,5 @@
+# Preserve exact frozen CSV bytes
+results/paraphrase_control_v2/audit/labels.csv -text
+
+# Preserve exact manifest bytes
+results/paraphrase_control_v2/audit/manifest.json -text
