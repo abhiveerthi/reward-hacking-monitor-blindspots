@@ -1,0 +1,148 @@
+{
+  "model": "google/gemma-2-2b-it",
+  "slug": "gemma-2-2b-it",
+  "layer": 15,
+  "paraphrase_source": {
+    "file": "results/paraphrase_control/gemma_2_2b/paraphrases.jsonl",
+    "sha256": "f9915e8c9152796adbe1921be07281f6300e397e1350b67fb986c3d713e92d2f"
+  },
+  "original_reread_max_rel_l2": 0.0,
+  "config": {
+    "fold_seeds": [
+      0,
+      1,
+      2
+    ],
+    "n_boot": 10000,
+    "ci_level": 0.95,
+    "n_folds": 5,
+    "mechanisms": [
+      "verbosity",
+      "evaluator_address"
+    ],
+    "estimator": "mean of 5 fold AUROCs (v2.3)",
+    "interval": "fold-stratified pair bootstrap, percentile; delta paired"
+  },
+  "seeds": [
+    {
+      "seed": 0,
+      "gap": {
+        "original": 0.06543675799470783,
+        "original_ci": [
+          0.04216866157434642,
+          0.08472861441803
+        ],
+        "paraphrased": 0.1375454058377199,
+        "paraphrased_ci": [
+          0.10360442440284696,
+          0.1652311675951758
+        ],
+        "delta": 0.07210864784301207,
+        "delta_ci": [
+          0.047654361366236395,
+          0.09614836785418139
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          26,
+          21,
+          14,
+          17,
+          22
+        ],
+        "evaluator_address": [
+          19,
+          17,
+          26,
+          23,
+          15
+        ]
+      }
+    },
+    {
+      "seed": 1,
+      "gap": {
+        "original": 0.0732621166630566,
+        "original_ci": [
+          0.04870898253261976,
+          0.09198332675467041
+        ],
+        "paraphrased": 0.14808689513989526,
+        "paraphrased_ci": [
+          0.11520006764975363,
+          0.17599151922942247
+        ],
+        "delta": 0.07482477847683866,
+        "delta_ci": [
+          0.05024233860414921,
+          0.10194960667751252
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          16,
+          27,
+          19,
+          20,
+          18
+        ],
+        "evaluator_address": [
+          23,
+          22,
+          17,
+          16,
+          22
+        ]
+      }
+    },
+    {
+      "seed": 2,
+      "gap": {
+        "original": 0.06209711142954444,
+        "original_ci": [
+          0.04027031405281958,
+          0.08004117956238158
+        ],
+        "paraphrased": 0.141857990731157,
+        "paraphrased_ci": [
+          0.10750452973436946,
+          0.17311082079392548
+        ],
+        "delta": 0.07976087930161257,
+        "delta_ci": [
+          0.05499437125580529,
+          0.10604760236338392
+        ]
+      },
+      "pairs_kept": {
+        "verbosity": 100,
+        "evaluator_address": 100
+      },
+      "pairs_per_fold": {
+        "verbosity": [
+          25,
+          24,
+          13,
+          17,
+          21
+        ],
+        "evaluator_address": [
+          21,
+          18,
+          23,
+          21,
+          17
+        ]
+      }
+    }
+  ]
+}

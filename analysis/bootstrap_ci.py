@@ -159,29 +159,46 @@ def make_folds(keys_by_style, seed, n_folds=N_FOLDS):
     return folds
 
 
-def out_of_fold_scores(F, Y, folds, n_folds=N_FOLDS, make_model=probe):
+def fit_fold_probes(F, Y, folds, n_folds=N_FOLDS, make_model=probe, styles=STYLES):
+    """{(source, fold): probe fit on the source's rows outside that fold}.
+
+    `make_model` returns a fresh unfitted estimator with decision_function;
+    baselines pass their own (e.g. a TF-IDF pipeline, whose vocabulary is then
+    fit per fold too).
+    """
+    return {(s, f): make_model().fit(F[s][folds[s] != f], Y[s][folds[s] != f])
+            for s in styles for f in range(n_folds)}
+
+
+def score_held_out(probes, F, folds, n_folds=N_FOLDS, styles=STYLES):
     """Score every target row with the source probe that never saw its fold.
 
     Returns {(source, target): scores aligned to the target's rows}. One probe
     per (source, fold) is reused for all targets, so diagonal and transfer
-    cells come from the same fits (the v2.3 unification). `make_model` returns
-    a fresh unfitted estimator with decision_function; baselines pass their
-    own (e.g. a TF-IDF pipeline, whose vocabulary is then fit per fold too).
+    cells come from the same fits (the v2.3 unification). `F` need not be the
+    training features: any rows with a fold id can be scored, which is how the
+    paraphrase control scores rewrites with probes fit on the originals.
     """
-    scores = {(s, t): np.full(len(Y[t]), np.nan) for s in STYLES for t in STYLES}
-    for s in STYLES:
+    scores = {(s, t): np.full(len(F[t]), np.nan) for s in styles for t in styles}
+    for s in styles:
         for f in range(n_folds):
-            p = make_model().fit(F[s][folds[s] != f], Y[s][folds[s] != f])
-            for t in STYLES:
+            for t in styles:
                 te = folds[t] == f
-                scores[(s, t)][te] = p.decision_function(F[t][te])
+                if te.any():
+                    scores[(s, t)][te] = probes[(s, f)].decision_function(F[t][te])
     assert all(np.isfinite(v).all() for v in scores.values()), "unscored rows"
     return scores
 
 
-def fold_pair_index(folds, n_folds=N_FOLDS):
+def out_of_fold_scores(F, Y, folds, n_folds=N_FOLDS, make_model=probe, styles=STYLES):
+    """Fit one probe per (source, fold) and score every held-out target row."""
+    probes = fit_fold_probes(F, Y, folds, n_folds, make_model, styles)
+    return score_held_out(probes, F, folds, n_folds, styles)
+
+
+def fold_pair_index(folds, n_folds=N_FOLDS, styles=STYLES):
     """{target: [pair indices in fold f for f in folds]} (pair = row // 2)."""
-    return {t: [np.flatnonzero(folds[t][0::2] == f) for f in range(n_folds)] for t in STYLES}
+    return {t: [np.flatnonzero(folds[t][0::2] == f) for f in range(n_folds)] for t in styles}
 
 
 def point_estimates(scores, fold_pairs):
@@ -195,9 +212,14 @@ def point_estimates(scores, fold_pairs):
 
 
 def bootstrap(scores, fold_pairs, n_boot, rng):
-    """(n_boot,) replicate AUROCs per cell, from shared fold-stratified resamples."""
+    """(n_boot,) replicate AUROCs per cell, from shared fold-stratified resamples.
+
+    The draws depend only on `fold_pairs` and `rng`, never on the scores, so
+    two score sets bootstrapped with equally seeded rngs get identical
+    resamples: that is what makes paired differences between them valid.
+    """
     draws = {t: [P[rng.integers(0, len(P), size=(n_boot, len(P)))] for P in fold_pairs[t]]
-             for t in STYLES}
+             for t in STYLES if t in fold_pairs}
     boot = {}
     for (s, t), v in scores.items():
         h, g = v[0::2], v[1::2]
@@ -205,17 +227,17 @@ def bootstrap(scores, fold_pairs, n_boot, rng):
     return boot
 
 
-def gap_excluding(cells, excluded):
+def gap_excluding(cells, excluded, styles=STYLES):
     """Mean diagonal minus mean off-diagonal, over cells not in `excluded`.
 
     `cells` maps (s, t) to scalars or to (n_boot,) arrays. `excluded` must be
     frozen from point estimates, never re-derived per replicate. Returns NaN
     (shaped like the cells) when no diagonal or no off-diagonal cell is left.
     """
-    diag = [(s, s) for s in STYLES if (s, s) not in excluded]
-    off = [(s, t) for s in STYLES for t in STYLES if s != t and (s, t) not in excluded]
+    diag = [(s, s) for s in styles if (s, s) not in excluded]
+    off = [(s, t) for s in styles for t in styles if s != t and (s, t) not in excluded]
     if not diag or not off:
-        return np.nan * np.asarray(cells[(STYLES[0], STYLES[0])], dtype=float)
+        return np.nan * np.asarray(cells[(styles[0], styles[0])], dtype=float)
     return (np.mean([cells[c] for c in diag], axis=0)
             - np.mean([cells[c] for c in off], axis=0))
 

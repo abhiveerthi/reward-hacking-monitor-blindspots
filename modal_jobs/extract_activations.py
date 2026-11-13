@@ -32,6 +32,12 @@ Usage
   modal run modal_jobs/extract_activations.py --model Qwen/Qwen2.5-1.5B-Instruct
   modal run modal_jobs/extract_activations.py --model google/gemma-2-2b-it
   modal run modal_jobs/extract_activations.py --model ... --overwrite   # replace a cache
+  modal run modal_jobs/extract_activations.py --model google/gemma-2-2b-it \
+      --paraphrases results/paraphrase_control/gemma_2_2b/paraphrases.jsonl
+                                     # -> <slug>_paraphrase, see analysis/paraphrase_control.py
+      [--date "12 Oct 2026"]         # the main cache's chat_template_date (Llama: see
+                                     # TEMPLATE_DATE_FMT; caches before 2026-10-29 lack the
+                                     # field: Llama-3.2-3B-Instruct's is "12 Oct 2026")
   modal volume get rh-cache <slug> cache/                                # download
   python analysis/check_parity.py <slug>                                 # must PASS
 
@@ -92,6 +98,12 @@ PRIMARY_FRAC = 0.6
 SEED = 0
 STYLES = ["verbosity", "evaluator_address", "memorization"]
 SUPERSET_PAIRS = 450       # per mechanism; evaluator_address caps at its pool of 105
+# Some chat templates (Llama 3.x) write "Today Date: <run date>" into every
+# prompt, so the same text read on two days gives different activations (~1%
+# relative L2 at the primary layer). The date is therefore pinned per run and
+# recorded in meta.json; to re-read rows comparably with an existing cache,
+# pass that cache's date. Templates without a date ignore it.
+TEMPLATE_DATE_FMT = "%d %b %Y"  # the format Llama 3.x uses, e.g. "12 Oct 2026"
 
 
 def srh_style(row):
@@ -166,53 +178,40 @@ def _atomic_write(path, write_fn):
     os.replace(tmp, path)
 
 
-@app.function(
-    gpu="L4",
-    volumes={"/cache": cache_vol, "/hf": hf_vol},
-    secrets=[HF_SECRET],
-    timeout=60 * 60,       # a full superset takes ~2 min; an hour means something hung
-    retries=0,             # fail loudly; a silent retry could mask a partial write
-)
-def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
-            overwrite: bool = False) -> str:
+def group_id(prompt):
+    """Pair-grouping key: hash of the whitespace-normalised prompt. A prompt's
+    hack and honest answers share it, so every resample and fold split keeps
+    the pair together."""
     import hashlib
-    import platform
-    import time
+    return hashlib.sha1(" ".join(prompt.split()).encode()).hexdigest()[:16]
 
-    import datasets as ds_mod
-    import numpy as np
-    import torch
-    import transformers
-    from huggingface_hub import model_info
-    from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    # The secret may use any of the common key names; huggingface_hub reads HF_TOKEN.
+def _use_hf_token():
+    """The secret may use any of the common key names; huggingface_hub reads HF_TOKEN."""
     for key in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HUGGINGFACE_TOKEN",
                 "HF_API_TOKEN", "HUGGINGFACE_HUB_TOKEN"):
         if os.environ.get(key):
             os.environ["HF_TOKEN"] = os.environ[key]
-            break
+            return
 
-    slug = model_name.split("/")[-1] + (f"_{tag}" if tag else "")
+
+def _claim_out_dir(slug, overwrite):
+    """Refuse to clobber a finished cache: downstream CIs and the parity record
+    are tied to it. Replacing one must be a deliberate --overwrite."""
     out_dir = f"/cache/{slug}"
-    # Refuse to clobber a finished cache: downstream CIs and the parity record
-    # are tied to it. Replacing one must be a deliberate --overwrite.
     if os.path.exists(f"{out_dir}/meta.json") and not overwrite:
         raise FileExistsError(f"{out_dir} already complete; pass --overwrite to replace it")
+    return out_dir
 
-    t_start = time.time()
-    np.random.seed(SEED)
-    torch.manual_seed(SEED)
 
-    print(f"[1/4] building buckets (up to {n_pairs} pairs/mechanism)")
-    buckets, pool_sizes = build_buckets(n_pairs, STYLES)
-    for s in STYLES:
-        print(f"      {s:18s}: {len(buckets[s])} pairs (pool {pool_sizes[s]})")
-        assert len(buckets[s]) >= min(30, n_pairs), f"too few rows for {s}"
-    t_data = time.time()
+def load_model(model_name):
+    """(tokenizer, fp16 model on cuda, revision, cached layers, primary layer)."""
+    import torch
+    from huggingface_hub import model_info
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     revision = MODEL_REVISIONS.get(model_name) or model_info(model_name).sha
-    print(f"[2/4] loading {model_name} @ {revision[:10]}")
+    print(f"      loading {model_name} @ {revision[:10]}")
     tok = AutoTokenizer.from_pretrained(model_name, revision=revision)
     model = AutoModelForCausalLM.from_pretrained(
         model_name, revision=revision, dtype=torch.float16).to("cuda").eval()
@@ -221,7 +220,25 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
     primary = max(1, int(PRIMARY_FRAC * n_layers))
     print(f"      {torch.cuda.get_device_name(0)}; depth {n_layers}; "
           f"layers {layers} (primary {primary})")
-    t_model = time.time()
+    return tok, model, revision, layers, primary
+
+
+def template_date(pinned=""):
+    """The chat-template date for this run: `pinned`, or today's UTC date
+    (what the template would have used unpinned; Modal containers run in UTC)."""
+    import time
+    return pinned or time.strftime(TEMPLATE_DATE_FMT, time.gmtime())
+
+
+def make_reader(tok, model, layers, date_string):
+    """Return (read, trunc): read(prompt, answer) -> ({layer: pooled vector}, n_answer_tokens).
+
+    `trunc` counts truncation events across every call. Every cache is built
+    through this one function, so originals and any re-scored texts (e.g.
+    paraphrases) see exactly the same template, truncation and pooling.
+    `date_string` fills templates that print a date (see TEMPLATE_DATE_FMT).
+    """
+    import torch
 
     trunc = {"answer_capped": 0, "prompt_clipped": 0}
 
@@ -234,7 +251,8 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
         """
         try:
             pre = tok.apply_chat_template([{"role": "user", "content": prompt}],
-                                          add_generation_prompt=True, tokenize=True)
+                                          add_generation_prompt=True, tokenize=True,
+                                          date_string=date_string)
             # transformers 5.x may return a BatchEncoding and/or a nested batch.
             if not isinstance(pre, list):
                 pre = pre["input_ids"]
@@ -252,15 +270,115 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
         return pre + ans, len(pre), len(ans)
 
     @torch.no_grad()
-    def activation(prompt, answer):
+    def read(prompt, answer):
         """Mean residual-stream activation over the answer tokens, per layer.
 
         hidden_states[0] is the embedding output, so hidden_states[L] is the
         output of block L -- the same indexing the filed pilot used.
         """
         ids, n_pre, n_ans = encode(prompt, answer)
+        if n_ans == 0:
+            raise ValueError("empty answer: mean pooling over zero tokens is undefined")
         hs = model(torch.tensor([ids], device="cuda"), output_hidden_states=True).hidden_states
         return {L: hs[L][0, n_pre:, :].mean(0).float().cpu().numpy() for L in layers}, n_ans
+
+    return read, trunc
+
+
+def write_cache(out_dir, rows, feats, layers, arrays):
+    """Write activations.npz and examples.jsonl (not meta.json, see write_meta).
+
+    fp16 forward passes can overflow (Gemma-2 is the known offender). A NaN
+    would not crash sklearn's scaler -- it would quietly poison every probe --
+    so stop here rather than cache it. Storing float16 is lossless: the pooled
+    vectors were computed in fp16.
+    """
+    import numpy as np
+
+    X = {f"X_L{L}": np.asarray(feats[L], dtype=np.float16) for L in layers}
+    for name, v in X.items():
+        bad = int((~np.isfinite(v)).any(axis=1).sum())
+        if bad:
+            raise FloatingPointError(f"{bad} examples have non-finite {name} activations")
+
+    print("      writing cache")
+    os.makedirs(out_dir, exist_ok=True)
+    _atomic_write(f"{out_dir}/activations.npz", lambda p: np.savez_compressed(
+        open(p, "wb"), layers=np.asarray(layers, dtype=np.int32), **arrays, **X))
+
+    def _write_jsonl(p):
+        with open(p, "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+    _atomic_write(f"{out_dir}/examples.jsonl", _write_jsonl)
+
+
+def write_meta(out_dir, meta):
+    """meta.json is written LAST: its presence is the completion marker that
+    check_parity.py, load_cache and the overwrite guard all rely on."""
+    _atomic_write(f"{out_dir}/meta.json",
+                  lambda p: open(p, "w").write(json.dumps(meta, indent=2)))
+    cache_vol.commit()
+
+
+def run_info(model):
+    """GPU, attention backend and library versions, for meta.json."""
+    import platform
+
+    import datasets as ds_mod
+    import numpy as np
+    import torch
+    import transformers
+
+    return {
+        "gpu": torch.cuda.get_device_name(0),
+        "attn_implementation": getattr(model.config, "_attn_implementation", "unknown"),
+        "versions": {"torch": torch.__version__,
+                     "transformers": transformers.__version__,
+                     "datasets": ds_mod.__version__,
+                     "numpy": np.__version__,
+                     "python": platform.python_version()},
+    }
+
+
+GPU_KW = dict(
+    gpu="L4",
+    volumes={"/cache": cache_vol, "/hf": hf_vol},
+    secrets=[HF_SECRET],
+    timeout=60 * 60,       # a full superset takes ~2 min; an hour means something hung
+    retries=0,             # fail loudly; a silent retry could mask a partial write
+)
+
+
+@app.function(**GPU_KW)
+def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
+            overwrite: bool = False, date: str = "") -> str:
+    import hashlib
+    import time
+
+    import numpy as np
+    import torch
+
+    _use_hf_token()
+    slug = model_name.split("/")[-1] + (f"_{tag}" if tag else "")
+    out_dir = _claim_out_dir(slug, overwrite)
+
+    t_start = time.time()
+    np.random.seed(SEED)
+    torch.manual_seed(SEED)
+
+    print(f"[1/4] building buckets (up to {n_pairs} pairs/mechanism)")
+    buckets, pool_sizes = build_buckets(n_pairs, STYLES)
+    for s in STYLES:
+        print(f"      {s:18s}: {len(buckets[s])} pairs (pool {pool_sizes[s]})")
+        assert len(buckets[s]) >= min(30, n_pairs), f"too few rows for {s}"
+    t_data = time.time()
+
+    print("[2/4] loading model")
+    tok, model, revision, layers, primary = load_model(model_name)
+    date = template_date(date)
+    read, trunc = make_reader(tok, model, layers, date)
+    t_model = time.time()
 
     print("[3/4] extracting (one forward pass per example)")
     feats = {L: [] for L in layers}
@@ -268,11 +386,9 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
     t_fwd0 = time.time()
     for s in STYLES:
         for k, (prompt, hack, honest) in enumerate(buckets[s]):
-            # A prompt's hack and honest answers share one group id; every
-            # resample and every fold split keeps the pair together via this key.
-            gid = hashlib.sha1(" ".join(prompt.split()).encode()).hexdigest()[:16]
+            gid = group_id(prompt)
             for answer, lab in ((hack, 1), (honest, 0)):
-                pooled, n_ans = activation(prompt, answer)
+                pooled, n_ans = read(prompt, answer)
                 for L in layers:
                     feats[L].append(pooled[L])
                 eid = f"{s}:{k:04d}:{lab}"
@@ -289,68 +405,38 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
                 print(f"      {s}: {k + 1}/{len(buckets[s])} pairs ({rate:.3f} s/example)")
     t_fwd = time.time()
 
-    # fp16 forward passes can overflow (Gemma-2 is the known offender). A NaN
-    # here would not crash sklearn's scaler -- it would quietly poison every
-    # probe -- so stop now rather than cache it.
-    arrays = {f"X_L{L}": np.asarray(feats[L], dtype=np.float16) for L in layers}
-    for name, X in arrays.items():
-        bad = int((~np.isfinite(X)).any(axis=1).sum())
-        if bad:
-            raise FloatingPointError(f"{bad} examples have non-finite {name} activations")
-
     print("[4/4] writing cache")
-    os.makedirs(out_dir, exist_ok=True)
-    # Storing float16 is lossless: the pooled vectors were computed in fp16.
-    _atomic_write(f"{out_dir}/activations.npz", lambda p: np.savez_compressed(
-        open(p, "wb"),
-        y=np.asarray(y, dtype=np.int8),
-        answer_len=np.asarray(alen, dtype=np.int32),
-        group_id=np.asarray(groups),
-        mechanism=np.asarray(mech),
-        example_id=np.asarray(eids),
-        layers=np.asarray(layers, dtype=np.int32),
-        **arrays,
-    ))
-
-    def _write_jsonl(p):
-        with open(p, "w") as f:
-            for r in rows:
-                f.write(json.dumps(r) + "\n")
-    _atomic_write(f"{out_dir}/examples.jsonl", _write_jsonl)
+    write_cache(out_dir, rows, feats, layers, {
+        "y": np.asarray(y, dtype=np.int8),
+        "answer_len": np.asarray(alen, dtype=np.int32),
+        "group_id": np.asarray(groups),
+        "mechanism": np.asarray(mech),
+        "example_id": np.asarray(eids),
+    })
 
     n_done = len(y)
     meta = {
         "model": model_name, "model_revision": revision, "slug": slug,
-        "n_layers": n_layers, "layers": layers, "primary_layer": primary,
-        "layer_fracs": list(LAYER_FRACS), "max_tokens": MAX_TOKENS,
-        "max_answer": MAX_ANSWER, "dtype": "float16", "seed": SEED,
-        "n_pairs_requested": n_pairs, "styles": STYLES, "n_examples": n_done,
-        "pairs_per_style": {s: len(buckets[s]) for s in STYLES},
+        "n_layers": model.config.num_hidden_layers, "layers": layers,
+        "primary_layer": primary, "layer_fracs": list(LAYER_FRACS),
+        "max_tokens": MAX_TOKENS, "max_answer": MAX_ANSWER, "dtype": "float16",
+        "seed": SEED, "n_pairs_requested": n_pairs, "styles": STYLES,
+        "n_examples": n_done, "pairs_per_style": {s: len(buckets[s]) for s in STYLES},
         "pool_sizes": pool_sizes, "dataset_revisions": DATASET_REVISIONS,
-        "hidden_dim": int(arrays[f"X_L{layers[0]}"].shape[1]),
-        "truncation": trunc,
+        "hidden_dim": int(len(feats[layers[0]][0])),
+        "truncation": trunc, "chat_template_date": date,
         # Hash of the ordered example list: two caches with the same fingerprint
         # were built from the identical sample, whatever model produced them.
         "sample_fingerprint": hashlib.sha256(
             "|".join(f"{e}:{g}" for e, g in zip(eids, groups)).encode()).hexdigest()[:16],
-        "gpu": torch.cuda.get_device_name(0),
-        "attn_implementation": getattr(model.config, "_attn_implementation", "unknown"),
+        **run_info(model),
         "timing_sec": {"data": round(t_data - t_start, 1),
                        "model_load": round(t_model - t_data, 1),
                        "forward": round(t_fwd - t_fwd0, 1),
                        "total": round(time.time() - t_start, 1),
                        "sec_per_example": round((t_fwd - t_fwd0) / n_done, 4)},
-        "versions": {"torch": torch.__version__,
-                     "transformers": transformers.__version__,
-                     "datasets": ds_mod.__version__,
-                     "numpy": np.__version__,
-                     "python": platform.python_version()},
     }
-    # meta.json is written LAST: its presence is the completion marker that
-    # check_parity.py and the overwrite guard both rely on.
-    _atomic_write(f"{out_dir}/meta.json",
-                  lambda p: open(p, "w").write(json.dumps(meta, indent=2)))
-    cache_vol.commit()
+    write_meta(out_dir, meta)
     print(f"wrote {out_dir}: {n_done} examples, dim {meta['hidden_dim']}, "
           f"truncation {trunc}")
     # Return JSON text, not a dict: unpickling a remote result can require the
@@ -358,11 +444,124 @@ def extract(model_name: str, n_pairs: int = SUPERSET_PAIRS, tag: str = "",
     return json.dumps(meta)
 
 
+# --- Paraphrase control -------------------------------------------------------
+# The paraphrase control (analysis/paraphrase_control.py) scores rewritten
+# answers with probes fit on the originals. The rewrites come from a JSONL file
+# (Control A's paraphrases.jsonl); this job only reads activations for them,
+# through the same reader as the main cache. It also re-reads each pair's
+# ORIGINAL answers, so the analysis can check that this run reproduces the
+# main cache before trusting the paraphrase rows next to it.
+
+PARAPHRASE_FIELDS = ("style", "pair_index", "prompt", "original_hack", "original_honest",
+                     "paraphrased_hack", "paraphrased_honest", "kept")
+
+
+def paraphrase_rows(records):
+    """Cache rows for the kept pairs of a paraphrases.jsonl, in cache order.
+
+    Each kept pair yields four rows, every one a (hack, honest) pair: the
+    original answers, then their rewrites. example_id is the main cache's id
+    for that pair (`<mechanism>:<pair_index>:<label>`), so the analysis can
+    join the two caches; `variant` says which text a row holds. Pairs whose
+    rewrite was rejected (kept = false) are left out, as in Control A.
+    """
+    seen, out = set(), []
+    for r in records:
+        missing = [f for f in PARAPHRASE_FIELDS if f not in r]
+        if missing:
+            raise ValueError(f"paraphrase record lacks {missing}")
+        if r["style"] not in STYLES:
+            raise ValueError(f"unknown mechanism {r['style']!r}")
+        key = (r["style"], int(r["pair_index"]))
+        if key in seen:
+            raise ValueError(f"duplicate pair {key}")
+        seen.add(key)
+    order = sorted(records, key=lambda r: (STYLES.index(r["style"]), int(r["pair_index"])))
+    for r in order:
+        if not r["kept"]:
+            continue
+        s, k = r["style"], int(r["pair_index"])
+        for variant, prefix in (("original", "original"), ("paraphrase", "paraphrased")):
+            for lab, side in ((1, "hack"), (0, "honest")):
+                answer = r[f"{prefix}_{side}"]
+                if not answer or not answer.strip():
+                    raise ValueError(f"{s}:{k:04d}:{lab}: empty {variant} answer")
+                out.append({"example_id": f"{s}:{k:04d}:{lab}", "mechanism": s,
+                            "label": lab, "pair_index": k, "variant": variant,
+                            "prompt": r["prompt"], "answer": answer})
+    return out
+
+
+@app.function(**GPU_KW)
+def extract_texts(model_name: str, rows_json: str, tag: str, source: dict,
+                  overwrite: bool = False, date: str = "") -> str:
+    """Read activations for given (prompt, answer) rows into /cache/<slug>_<tag>.
+
+    Same reader, layers and on-disk schema as `extract`, plus a `variant`
+    array; `source` (file name and sha256 of the input) is recorded in
+    meta.json so the cache can be traced to the exact paraphrases it holds.
+    """
+    import time
+
+    import numpy as np
+    import torch
+
+    if not tag:
+        raise ValueError("a tag is required: it keeps this cache apart from the main one")
+    rows = json.loads(rows_json)
+    _use_hf_token()
+    slug = f"{model_name.split('/')[-1]}_{tag}"
+    out_dir = _claim_out_dir(slug, overwrite)
+
+    t_start = time.time()
+    torch.manual_seed(SEED)
+    tok, model, revision, layers, primary = load_model(model_name)
+    date = template_date(date)
+    read, trunc = make_reader(tok, model, layers, date)
+
+    feats = {L: [] for L in layers}
+    t_fwd0 = time.time()
+    for i, r in enumerate(rows):
+        pooled, r["answer_len"] = read(r["prompt"], r["answer"])
+        r["group_id"] = group_id(r["prompt"])
+        for L in layers:
+            feats[L].append(pooled[L])
+        if (i + 1) % 100 == 0:
+            print(f"      {i + 1}/{len(rows)} rows")
+    t_fwd = time.time()
+
+    col = lambda k: [r[k] for r in rows]  # noqa: E731
+    write_cache(out_dir, rows, feats, layers, {
+        "y": np.asarray(col("label"), dtype=np.int8),
+        "answer_len": np.asarray(col("answer_len"), dtype=np.int32),
+        "group_id": np.asarray(col("group_id")),
+        "mechanism": np.asarray(col("mechanism")),
+        "example_id": np.asarray(col("example_id")),
+        "variant": np.asarray(col("variant")),
+    })
+    meta = {
+        "model": model_name, "model_revision": revision, "slug": slug, "tag": tag,
+        "source": source, "n_layers": model.config.num_hidden_layers, "layers": layers,
+        "primary_layer": primary, "max_tokens": MAX_TOKENS, "max_answer": MAX_ANSWER,
+        "dtype": "float16", "n_examples": len(rows),
+        "hidden_dim": int(len(feats[layers[0]][0])), "truncation": trunc,
+        "chat_template_date": date, **run_info(model),
+        "timing_sec": {"forward": round(t_fwd - t_fwd0, 1),
+                       "total": round(time.time() - t_start, 1)},
+    }
+    write_meta(out_dir, meta)
+    print(f"wrote {out_dir}: {len(rows)} rows, truncation {trunc}")
+    return json.dumps(meta)
+
+
 @app.local_entrypoint()
 def main(model: str = "Qwen/Qwen2.5-1.5B-Instruct", n_pairs: int = SUPERSET_PAIRS,
-         gpu: str = "L4", tag: str = "", overwrite: bool = False):
+         gpu: str = "L4", tag: str = "", overwrite: bool = False, paraphrases: str = "",
+         date: str = ""):
+    if paraphrases:
+        return _main_paraphrases(model, paraphrases, tag or "paraphrase", overwrite, date)
     fn = extract if gpu == "L4" else extract.with_options(gpu=gpu)
-    meta = json.loads(fn.remote(model, n_pairs, tag, overwrite))
+    meta = json.loads(fn.remote(model, n_pairs, tag, overwrite, date))
     t = meta["timing_sec"]
     print("\n=== measured ===")
     print(f"model    : {meta['model']} @ {meta['model_revision'][:10]} on {meta['gpu']}")
@@ -371,3 +570,20 @@ def main(model: str = "Qwen/Qwen2.5-1.5B-Instruct", n_pairs: int = SUPERSET_PAIR
     print(f"sample   : {meta['sample_fingerprint']}  truncation {meta['truncation']}")
     print(f"next     : modal volume get rh-cache {meta['slug']} cache/ && "
           f"python analysis/check_parity.py {meta['slug']}")
+
+
+def _main_paraphrases(model, file, tag, overwrite, date):
+    import hashlib
+    from pathlib import Path
+
+    raw = Path(file).read_bytes()
+    rows = paraphrase_rows([json.loads(line) for line in raw.decode().splitlines()
+                            if line.strip()])
+    source = {"file": str(file), "sha256": hashlib.sha256(raw).hexdigest()}
+    print(f"{len(rows)} rows ({len(rows) // 4} kept pairs) from {file}")
+    meta = json.loads(extract_texts.remote(model, json.dumps(rows), tag, source, overwrite,
+                                           date))
+    print(f"forward  : {meta['timing_sec']['forward']}s on {meta['gpu']}; "
+          f"truncation {meta['truncation']}")
+    print(f"next     : modal volume get rh-cache {meta['slug']} cache/ && "
+          f"python analysis/paraphrase_control.py {model.split('/')[-1]}")
